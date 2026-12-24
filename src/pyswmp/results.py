@@ -23,10 +23,12 @@ class WaveFrontTrackerResult:
         receiver_ids: Receiver IDs for each arrival (1-based)
         arrival_numbers: Arrival numbers (1=first, 2=second, etc.)
         travel_times: Arrival times
-        azimuths: Azimuths at receivers
+        azimuths: Propagation direction at the receivers, in degrees clockwise
+            from north, in [0, 360)
         spreading_factors: Spreading factors (if mode=2)
         raypaths: List of raypath dicts with keys: source, receiver, arrival, path
-        wavefronts: Dict mapping source_id to list of wavefront arrays
+        wavefronts: Dict mapping source_id to list of wavefront segments,
+            each an array of shape (n, 2), in order of increasing time
 
     Example:
         >>> result = WaveFrontTrackerResult(

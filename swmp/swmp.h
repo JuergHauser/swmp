@@ -25,6 +25,7 @@ extern "C" {
 #define SWMP_ERROR_FILE -1
 #define SWMP_ERROR_MEMORY -2
 #define SWMP_ERROR_INVALID_PARAM -3
+#define SWMP_ERROR_NUMERICAL -4
 
 /*=============================================================================
  * Error Handling
@@ -176,6 +177,7 @@ int set_rearth(float rearth);
 int get_recmode(int* recmode);
 int set_recmode(int recmode);
 
+int set_wavefront_interval(int n);
 int set_do_rays(int flag);
 int set_do_frechet(int flag);
 
@@ -340,6 +342,29 @@ int get_raypath_metadata_from_memory(int* receivers, int* arrival_nums,
  * @return 0 on success
  */
 int get_raypath_positions_from_memory(float* positions, int total_points);
+
+/*=============================================================================
+ * Ray Tracing - Wavefront Data (In-Memory)
+ *===========================================================================*/
+
+/**
+ * Count wavefront segments in memory (every n-th wavefront, see
+ * set_wavefront_interval)
+ * @param n_segments Output number of segments
+ * @param total_points Output total number of points across all segments
+ * @return 0 on success
+ */
+int get_wavefront_count_in_memory(int* n_segments, int* total_points);
+
+/**
+ * Get wavefront segments
+ * @param iterations Output iteration per segment; travel time is (iteration-1)*dt
+ * @param npts Output number of points per segment
+ * @param positions Output array, all x coordinates followed by all y coordinates
+ * @return 0 on success, negative if the sizes do not match
+ */
+int get_wavefronts_from_memory(int* iterations, int* npts, float* positions,
+                               int n_segments, int total_points);
 
 /*=============================================================================
  * Ray Tracing - Jacobian (Frechet Matrix)

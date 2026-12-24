@@ -108,10 +108,10 @@ class TestWaveFrontTrackerResult:
         df = result.to_dataframe()
 
         assert len(df) == 3
-        assert 'source_id' in df.columns
-        assert 'receiver_id' in df.columns
-        assert 'travel_time' in df.columns
-        assert df['travel_time'].iloc[0] == 10.5
+        assert list(df.columns) == [
+            'source', 'receiver', 'arrival', 'time', 'azimuth', 'spreading'
+        ]
+        assert df['time'].iloc[0] == 10.5
 
     def test_to_dataframe_without_pandas(self):
         """Test that to_dataframe raises ImportError without pandas."""

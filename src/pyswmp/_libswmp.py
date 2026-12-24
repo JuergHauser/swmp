@@ -15,6 +15,7 @@ SWMP_SUCCESS = 0
 SWMP_ERROR_FILE = -1
 SWMP_ERROR_MEMORY = -2
 SWMP_ERROR_INVALID_PARAM = -3
+SWMP_ERROR_NUMERICAL = -4
 
 
 class SWMPError(Exception):
@@ -77,7 +78,11 @@ class LibSWMP:
     """Wrapper for the SWMP Fortran library.
 
     This class loads the compiled library and defines ctypes signatures
-    for all C-callable functions. Each instance maintains independent state.
+    for all C-callable functions.
+
+    The Fortran code keeps its state in module variables, and loading the same
+    library twice in one process returns the same handle. All instances in one
+    process therefore share state; only separate processes are independent.
 
     Example:
         >>> lib = LibSWMP()
@@ -213,9 +218,23 @@ class LibSWMP:
         # ================================================================
         # In-Memory Data Extraction - Wavefronts
         # ================================================================
-        # Note: Wavefront extraction functions not yet implemented in Fortran
-        # Skip for now to allow basic functionality to work
-        # TODO: Implement get_wavefront_count_in_memory, etc. in m_swmp.f90
+        lib.set_wavefront_interval.argtypes = [ctypes.c_int32]
+        lib.set_wavefront_interval.restype = None
+
+        lib.get_wavefront_count_in_memory.argtypes = [
+            ctypes.POINTER(ctypes.c_int32),  # n_segments
+            ctypes.POINTER(ctypes.c_int32),  # total_points
+        ]
+        lib.get_wavefront_count_in_memory.restype = ctypes.c_int32
+
+        lib.get_wavefronts_from_memory.argtypes = [
+            npct.ndpointer(dtype=np.int32, flags='C_CONTIGUOUS'),  # iterations
+            npct.ndpointer(dtype=np.int32, flags='C_CONTIGUOUS'),  # npts
+            npct.ndpointer(dtype=np.float32, flags='C_CONTIGUOUS'),  # positions
+            ctypes.c_int32,  # n_segments
+            ctypes.c_int32,  # total_points
+        ]
+        lib.get_wavefronts_from_memory.restype = ctypes.c_int32
 
         # ================================================================
         # In-Memory Data Setting - Model, Sources, Receivers (File-Free API)
@@ -494,14 +513,33 @@ class LibSWMP:
             source_id: Source ID for which wavefronts were computed
 
         Returns:
-            List of wavefront arrays (each is ndarray of shape (n, 2))
-
-        Note:
-            Wavefront extraction not yet implemented in Fortran.
-            This method always returns an empty list.
+            List of wavefront segments in order of increasing time, each an
+            ndarray of shape (n, 2). Every n-th wavefront is returned (see
+            ``set_wavefront_interval``). A wavefront that has been cut, for
+            example by the model boundary, contributes several segments; an
+            uncut wavefront is one closed segment.
         """
-        # TODO: Implement wavefront extraction functions in m_swmp.f90
-        return []
+        n_segments = ctypes.c_int32()
+        total_pts = ctypes.c_int32()
+        status = self._lib.get_wavefront_count_in_memory(
+            ctypes.byref(n_segments), ctypes.byref(total_pts)
+        )
+        self.check_error(status)
+
+        if n_segments.value == 0:
+            return []
+
+        iterations = np.zeros(n_segments.value, dtype=np.int32)
+        npts = np.zeros(n_segments.value, dtype=np.int32)
+        positions = np.zeros(total_pts.value * 2, dtype=np.float32)
+        status = self._lib.get_wavefronts_from_memory(
+            iterations, npts, positions, n_segments.value, total_pts.value
+        )
+        self.check_error(status)
+
+        # Fortran column-major: all x-coordinates first, then all y-coordinates
+        points = positions.reshape(2, -1).T
+        return [seg.copy() for seg in np.split(points, np.cumsum(npts)[:-1])]
 
     # ================================================================
     # Parameter Configuration Methods
@@ -575,8 +613,8 @@ class LibSWMP:
 
         Args:
             velint: Coordinate system
-                1 = Cartesian cubic B-splines
-                2 = Spherical splines
+                1 = Cartesian (positions in km)
+                2 = Spherical (positions in degrees)
         """
         self._lib.set_velint(ctypes.c_int32(velint))
 
@@ -587,6 +625,14 @@ class LibSWMP:
             rearth: Earth radius in km (default: 6371.0)
         """
         self._lib.set_rearth(ctypes.c_float(rearth))
+
+    def set_wavefront_interval(self, interval):
+        """Set which wavefronts are extracted.
+
+        Args:
+            interval: Extract every n-th wavefront
+        """
+        self._lib.set_wavefront_interval(ctypes.c_int32(interval))
 
     def set_do_rays(self, flag):
         """Enable or disable ray path computation in Fortran.
@@ -661,6 +707,7 @@ class LibSWMP:
         self.set_max_arrivals(options.max_arrivals)
         self.set_coordinate_system(options.coordinate_system)
         self.set_earth_radius(options.earth_radius)
+        self.set_wavefront_interval(options.wavefront_interval)
         # Set ray/frechet computation flags
         self.set_do_rays(options.extract_raypaths or options.extract_frechet)
         self.set_do_frechet(options.extract_frechet)
@@ -738,6 +785,8 @@ class LibSWMP:
 
         if not isinstance(sources, Sources):
             raise TypeError("sources must be a Sources instance")
+        if sources.source_type != 1:
+            raise NotImplementedError("Only point sources (source_type=1) are supported")
 
         # Ensure positions are Fortran-contiguous (column-major)
         # Fortran expects dimension(n, 2) in column-major order

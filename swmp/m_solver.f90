@@ -63,52 +63,26 @@ contains
 
     call cubic_bspline_interp_val_1der(vmod,x(1),x(2),c,cx,cy)
 
-    ! dxdt(1)=c*dcos(x(3))
-    ! dxdt(2)=c*dsin(x(3))
-    ! dxdt(3)=cx*dsin(x(3))-cy*dcos(x(3))
-    
-    ! colatitude
-    ! write(*,*) c,cx,cy
+    ! The ray angle x(3) is measured from south (0) towards east (+pi/2) everywhere,
+    ! so that it stays continuous when a ray crosses the equator.
 
-cx=cx*radian
-cy=cy*radian
+    if (coordsys==1) then
+       dxdt(1)=c*sin(x(3))
+       dxdt(2)=-c*cos(x(3))
+       dxdt(3)=-(sin(x(3))*cy+cos(x(3))*cx)
+       return
+    end if
 
-! we are using colatitude
-if (x(2)>0.0) then
-   cy=-cy
-end if
+    cx=cx*radian
+    cy=cy*radian
 
+    ! angular distance from the south pole
+    colat=(90.0_dbl+x(2))/radian
 
-    ! cx=0.0_dbl
-    ! cy=0.0_dbl
-    ! colat=sign((90-abs(x(2)))/radian,x(2))
-    colat=(90.0_dbl-abs(x(2)))/radian
- 
-    !colat=pi/2.0-x(2)/radian      
-        
-  !  dxdt(1)=radian*c/(rearth*sin(colat))*sin(x(3))
-  !  dxdt(2)=radian*c/rearth*cos(x(3))
-  !  dxdt(3)=sin(x(3))/rearth*cy-cos(x(3))/(rearth*sin(colat))*cx - c/rearth*sin(x(3))*1.0_dbl/tan(colat)
-    
+    dxdt(1)=c*sin(x(3))/(rearth*sin(colat))*radian
+    dxdt(2)=-c*cos(x(3))/rearth*radian
+    dxdt(3)=-1.0/rearth*(sin(x(3))*cy+cos(x(3))/sin(colat)*cx)+c/rearth*sin(x(3))/tan(colat)
 
-dxdt(1)=c*sin(x(3))/(rearth*sin(colat))*radian
-dxdt(2)=-c*cos(x(3))/rearth*radian
-dxdt(3)=-1.0/rearth*(sin(x(3))*cy+cos(x(3))/sin(colat)*cx)+c/rearth*sin(x(3))/tan(colat)
-
-
-
-! we are using colatitude
-if (x(2)>0.0) then
-   dxdt(2)=-dxdt(2)
-end if
-
-
-
-
-
-
-  !  write(*,*) dxdt(3)
-    
   end subroutine derivs_k
   !--------------------------------------------------------------------------------!
 
@@ -264,15 +238,17 @@ end if
     !local variables
     real(kind=dbl):: x(3),dxdt(3),xscal(3),t,h,hdid,hnext,t1,t2
     integer:: nstp
-    integer,parameter:: maxstp=10,tiny=1.0e-30_dbl
+    integer,parameter:: maxstp=1000
+    real(kind=dbl),parameter:: floor_scale=1.0e-3_dbl
 
     x=xin
     h=dt
-    t1=0_dbl
+    t=0.0_dbl
+    t1=0.0_dbl
     t2=dt
     do nstp=1,maxstp
        call derivs_k(x,dxdt,vmod)
-       xscal=abs(x)+abs(h*dxdt)+tiny
+       xscal=max(abs(x)+abs(h*dxdt),floor_scale)
        if ((t+h-t2)*(t+h-t1)>0.0) h=t2-t        ! if step size can overshoot decrease
        call rkqs5_k(x,xout,eps,xscal,h,hdid,hnext,vmod) 
        t=t+hdid;x=xout ! updating time and position
@@ -280,10 +256,7 @@ end if
           xout=x
           return !normal exit
        end if
-       if (abs(hnext) < hmin) then
-          write(*,*)('stepsize smaller than minimum in odeint'),hnext
-       end if
-       h=hnext
+       h=max(hnext,hmin)
     end do
     write(*,*) 'too many steps in odeint'
 

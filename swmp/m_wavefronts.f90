@@ -115,7 +115,8 @@ call cubic_bspline_interp_val(vmod,x,y,v0)
     !rat_setup bicharacteristic strip storage structure
     h=0
     do i=1,params%wt%n_senod
-       z=  -pi+(2*pi)/(params%wt%n_senod+1)*(i)
+       ! evenly spaced all the way round, including the gap between tail and head
+       z=  -pi+(2*pi)/params%wt%n_senod*(i-0.5_dbl)
        if (.not. associated(head)) then
           allocate(head)
           tail=>head
@@ -155,12 +156,60 @@ tail%dinr=0
     params%wt%pdmi=(2.0*pi)/params%wt%n_nod*0.5
     params%wt%pdma=(2.0*pi)/params%wt%n_nod*2.0
 
-    params%wt%scax=(2.0*pi)/(vmod%nx*vmod%dx-vmod%x0)
-    params%wt%scay=(2.0*pi)/(vmod%ny*vmod%dy-vmod%y0)
+    ! scale positions by the extent of the model (independent of its origin)
+    params%wt%scax=(2.0*pi)/(vmod%nx*vmod%dx)
+    params%wt%scay=(2.0*pi)/(vmod%ny*vmod%dy)
 
   end subroutine setup_strip_for_point_source
 
 !----------------------------------------!
+
+  subroutine free_raypaths(recs)
+    ! release all stored ray paths
+    use my_types
+    implicit none
+    type(receivers) :: recs
+    integer :: i,j
+
+    if (.not.associated(recs%ariv)) return
+    do i=1,size(recs%ariv,1)
+       do j=1,size(recs%ariv,2)
+          recs%ariv(i,j)%path%n=0
+          if (associated(recs%ariv(i,j)%path%pos)) then
+             deallocate(recs%ariv(i,j)%path%pos)
+             nullify(recs%ariv(i,j)%path%pos)
+          end if
+       end do
+    end do
+  end subroutine free_raypaths
+
+  !--------------------------------------------------------------------------------!
+
+  subroutine ensure_wavefront_container(wafc,maxit)
+    ! make sure the container can hold maxit wavefronts, reallocating it if needed
+    use my_types
+    implicit none
+    type(wavefront_container) :: wafc
+    integer,intent(in) :: maxit
+    integer :: i
+
+    if (associated(wafc%waf)) then
+       if (wafc%n>=maxit) return
+       do i=1,wafc%n
+          if (wafc%waf(i)%n_nod>0) deallocate(wafc%waf(i)%spf)
+       end do
+       call deallocate_wavefront_container(wafc)
+    end if
+
+    allocate(wafc%waf(maxit+1))
+    wafc%n=maxit
+    do i=1,maxit+1
+       wafc%waf(i)%n_nod=0
+       wafc%waf(i)%index%n=0
+    end do
+  end subroutine ensure_wavefront_container
+
+  !--------------------------------------------------------------------------------!
 
   subroutine reset_wavefronts_and_arrivals(wafc,recs,recmode,conf)
     ! this subroutine erases wavefronts and the receiver recordings in the variables
@@ -198,16 +247,7 @@ type(rat_conf):: conf
 
     ! reset receiver storage
 
-if (conf%do_rays>0) then
-    do i=1,recs%nn
-       do j=1,recs%nar(i)
-
-          recs%ariv(i,j)%path%n=0
-          deallocate (recs%ariv(i,j)%path%pos)
-
-       end do
-    end do
-end if
+    call free_raypaths(recs)
     recs%nar=0
 
     !recs%artime=0.0
@@ -268,15 +308,13 @@ end if
 
        select case(conf%wt%solver)
        case(1)
-          call rk1_k(x,xout,conf%wt%dt,vmod)
-       case(2)
           call rk4_k(x,xout,conf%wt%dt,vmod)
-       case(3)
+       case(2)
           call rkck5_k(x,xout,xerr,conf%wt%dt,vmod)
-       case(4)
+       case(3)
           htry=conf%wt%dt         ! we try the default time step
-          eps=10**(-6)          ! desired accuracy
-          hmin=conf%wt%dt/10.0    ! minimum tiem step size
+          eps=1.0e-6_dbl          ! desired accuracy
+          hmin=conf%wt%dt/1000.0  ! minimum time step size
           call odeint_k(x,xout,conf%wt%dt,eps,hmin,vmod)
        end select
 
@@ -492,10 +530,10 @@ d=d1+d2
              cur%next=>newnode
              params%wt%n_nod=params%wt%n_nod+1
              params%wt%nfrid=params%wt%nfrid+1
-             cur=>head
-
-             newnode%spf=(cur%spf+cur%next%spf)/2.0
-
+             newnode%spf=(cur%spf+newnode%next%spf)/2.0
+             newnode%dinr=0.0_dbl
+             if (params%wt%n_nod>max_strip_nodes) return
+             cycle   ! check the two new segments
           end if
        end if
        cur=>cur%next
@@ -527,7 +565,8 @@ d=d1+d2
           tail%pid=params%wt%nfrid
           params%wt%n_nod=params%wt%n_nod+1
           params%wt%nfrid=params%wt%nfrid+1
-          tail%spf=(head%spf+tail%spf)/2.0
+          tail%spf=(head%spf+tail%prev%spf)/2.0
+          tail%dinr=0.0_dbl
        end if
     end if
 
@@ -554,7 +593,7 @@ d=d1+d2
     !local variables
     type(node),pointer::newnode
     real(kind=dbl)::x1,y1,z1,x2,y2,z2
-    real(kind=dbl):: x0,y0,z0,x3,y3,z3
+    real(kind=dbl):: x0,y0,z0,x3,y3,z3,xn(3)
     real(kind=dbl)::d
 
     !write(*,*) 'insert nodes'
@@ -614,7 +653,10 @@ d=d1+d2
              cur%next=>newnode
              params%wt%n_nod=params%wt%n_nod+1
              params%wt%nfrid=params%wt%nfrid+1
-             cur=>head
+             newnode%spf=(cur%spf+newnode%next%spf)/2.0
+             newnode%dinr=0.0_dbl
+             if (params%wt%n_nod>max_strip_nodes) return
+             cycle   ! check the two new segments
           end if
        end if
        cur=>cur%next
@@ -635,24 +677,24 @@ d=d1+d2
     if (head%con(1)==1.and.tail%con(2)==1) then
        if (d>params%wt%pdma) then
 
-          newnode%pos(1)=(x1+x2)/2.0
-          newnode%pos(2)=(y1+y2)/2.0
-          newnode%pos(3)=(z1+z2)/2.0
+          xn(1)=(x1+x2)/2.0
+          xn(2)=(y1+y2)/2.0
+          xn(3)=(z1+z2)/2.0
 
           if (associated(tail%prev).and.associated(head%next)) then
              if (tail%con(1)==1.and.head%con(2)==1) then
 
-                x0=head%next%next%pos(1)
-                y0=head%next%next%pos(2)
-                z0=head%next%next%pos(3)+2.0*pi
+                x0=head%next%pos(1)
+                y0=head%next%pos(2)
+                z0=head%next%pos(3)+2.0*pi
 
                 x3=tail%prev%pos(1)
                 y3=tail%prev%pos(2)
                 z3=tail%prev%pos(3)
 
-                newnode%pos(1)=1.0/16.0*(-1.0*x0+9.0*x1+9.0*x2-1.0*x3)
-                newnode%pos(2)=1.0/16.0*(-1.0*y0+9.0*y1+9.0*y2-1.0*y3)
-                newnode%pos(3)=1.0/16.0*(-1.0*z0+9.0*z1+9.0*z2-1.0*z3)
+                xn(1)=1.0/16.0*(-1.0*x0+9.0*x1+9.0*x2-1.0*x3)
+                xn(2)=1.0/16.0*(-1.0*y0+9.0*y1+9.0*y2-1.0*y3)
+                xn(3)=1.0/16.0*(-1.0*z0+9.0*z1+9.0*z2-1.0*z3)
 
              end if
           end if
@@ -663,11 +705,11 @@ d=d1+d2
           tail%next%prev=>tail
           tail => tail%next
           nullify(tail%next)
-          tail%pos(1)=(x1+x2)/2.0
-          tail%pos(2)=(y1+y2)/2.0
-          tail%pos(3)=(z1+z2)/2.0
+          tail%pos=xn
           tail%con(1)=1
           tail%con(2)=1
+          tail%spf=(head%spf+tail%prev%spf)/2.0
+          tail%dinr=0.0_dbl
           params%wt%n_nod=params%wt%n_nod+1
           tail%pid=params%wt%nfrid
           params%wt%nfrid=params%wt%nfrid+1
@@ -757,13 +799,15 @@ d=d1+d2
 
 
 
+       ! longitude is singular at the poles, cut the strip before it gets there
+       if (coordsys==2.and.abs(cur%pos(2))>=polar_cap_lat) switch=2
+
        if (switch>=2) then
 
           if (.not. associated(cur%next)) then
              ! remove tail
              oldnode => tail
              tail => tail%prev
-             tail%con(1)=1
              tail%con(2)=0
              head%con(1)=0
              nullify(tail%next)
@@ -775,7 +819,6 @@ d=d1+d2
              oldnode => head
              head=>head%next
              head%con(1)=0
-             head%con(2)=1
              tail%con(2)=0
              nullify(head%prev)
              deallocate(oldnode)

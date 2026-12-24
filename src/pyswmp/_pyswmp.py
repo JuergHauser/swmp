@@ -540,7 +540,7 @@ class Visualisation(WaveFrontTracker):
 
 
 if __name__ == "__main__":
-    wt=WavefrontTracker()
+    wt=WaveFrontTracker()
     wt.set_dt(1.0)
     val=wt.get_dt()
     print(val)

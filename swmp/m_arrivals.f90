@@ -80,7 +80,7 @@ contains
     logical :: bol1,bol2
   !  real(kind=dbl):: a,b,c
     real(kind=dbl):: x(4),y(4),z(4),xr,yr,xc1,yc1,xc2,yc2,zc1,zc2,d0,d1,d2,d3,d4,d5
-    real(kind=dbl):: s(4),sc1,sc2
+    real(kind=dbl):: s(4),sc1,sc2,frac,f1,f2
     real(kind=dbl) :: artime(recs%mar+3),arazi(recs%mar+3),arspf(recs%mar+3)
     integer :: arpid(recs%mar+3),arind(recs%mar+3),ind
 
@@ -93,6 +93,7 @@ contains
    if (recs%stat(i)==1) then
       !write(*,*) recs%pos(i,:)
 
+       arspf=0.0_dbl
        artime=conf%wt%maxit*4*conf%wt%dt  ! initialise arrival time vector
        k1_=-1  
 
@@ -104,6 +105,8 @@ contains
        ! than 10 nodes  for searching an arrival along them...
 
        do while(j<conf%wt%maxit.and.wafc%waf(j)%n_nod>10)
+
+          if (wafc%waf(j+1)%n_nod==0) exit   ! the strip was not evolved any further
 
           ! we are searching for the recevier only in front of the wavefront and 
           ! not behind the wavefront as this search is done in the previous step.
@@ -242,6 +245,8 @@ contains
 
 
 
+                   if (ind>=size(artime)) exit
+
                    call closest_point_on_line(xr,yr,x(1),y(1),x(2),y(2),xc1,yc1)
                    call closest_point_on_line(xr,yr,x(3),y(3),x(4),y(4),xc2,yc2)
 
@@ -251,7 +256,9 @@ contains
 
                    ind=ind+1
 
-                   artime(ind)=(j-1)*conf%wt%dt+(conf%wt%dt/d0*d1)
+                   frac=0.0_dbl
+                   if (d0>0.0_dbl) frac=d1/d0
+                   artime(ind)=(j-1)*conf%wt%dt+conf%wt%dt*frac
 
                    arind(ind)=j
 
@@ -283,16 +290,23 @@ contains
                    d4=great_circle_distance(x(3),x(4),y(3),y(4))
                    d5=great_circle_distance(x(3),xc2,y(3),yc2)
 
-                   zc1=z(1)+(z(2)-z(1))*d3/d2     
-                   zc2=z(3)+(z(4)-z(3))*d5/d4
+                   ! relative position along the two wavefront segments
+                   f1=0.0_dbl; f2=0.0_dbl
+                   if (d2>0.0_dbl) f1=d3/d2
+                   if (d4>0.0_dbl) f2=d5/d4
+
+                   ! the angle jumps by 2 pi between head and tail of the strip
+                   do n=2,4
+                      z(n)=z(n)-2.0_dbl*pi*nint((z(n)-z(1))/(2.0_dbl*pi))
+                   end do
+
+                   zc1=z(1)+(z(2)-z(1))*f1
+                   zc2=z(3)+(z(4)-z(3))*f2
 
 
-                   arazi(ind)=(zc1+(zc2-zc1)*d1/d0)*radian
-                   if (arazi(ind)>0.0) then
-arazi(ind)=abs(180-arazi(ind)) 
-else
-arazi(ind)=abs(-180-arazi(ind))
-end if
+                   ! propagation direction in degrees clockwise from north, [0,360)
+                   arazi(ind)=modulo(180.0_dbl-(zc1+(zc2-zc1)*frac)*radian,360.0_dbl)
+
                    if (conf%wt%mode==2) then
 
 
@@ -309,12 +323,12 @@ end if
                       s(3)=wafc%waf(j+1)%spf(wafc%waf(j+1)%index%ind(h2,2))
                       s(4)=wafc%waf(j+1)%spf(wafc%waf(j+1)%index%ind(h1,2))
 
-                      sc1=s(1)+(s(2)-s(1))*d3/d2     
-                      sc2=s(3)+(s(4)-s(3))*d5/d4
+                      sc1=s(1)+(s(2)-s(1))*f1
+                      sc2=s(3)+(s(4)-s(3))*f2
 
 
 
-                      arspf(ind)=sc1+(sc2-sc1)*d1/d0
+                      arspf(ind)=sc1+(sc2-sc1)*frac
                      
 !write(*,*) (arspf(ind))
 
@@ -537,6 +551,7 @@ end if ! recs%stat(i)==1
     ! set the index for the arrival times to the first iteration in the time 
     ! direction to the source.
 
+    xx(arind+1)=xr;yy(arind+1)=yr
     if (artime<=(arind-1)*conf%wt%dt) then
        arind=arind-1
     else
@@ -1049,13 +1064,14 @@ end if ! recs%stat(i)==1
     if(p1/=p2.and.q1/=q2) then
        ! we have three ray segments
        ! we need to determine if we are first changiing cells in the x direction or y direction
-       xa=(max(q1,q2)-1)*vmod%dy+vmod%y0-x1
-       ya=(max(q1,q2)-1)*vmod%dy+vmod%y0-y1
+       ! relative position along the segment of the crossings with the cell boundaries
+       ra=((max(p1,p2)-1-vmod%cn)*vmod%dx+vmod%x0-x1)/(x2-x1)
+       rb=((max(q1,q2)-1-vmod%cn)*vmod%dy+vmod%y0-y1)/(y2-y1)
 
-       if (xa>=ya) then
+       if (rb<=ra) then
           ! we are changing first in the y direction
           ya=(max(q1,q2)-1-vmod%cn)*vmod%dy+vmod%y0
-          xa=linear_interp_1d(y1,x1,y2,x2,yb)
+          xa=linear_interp_1d(y1,x1,y2,x2,ya)
           xb=(max(p1,p2)-1-vmod%cn)*vmod%dx+vmod%x0
           yb=linear_interp_1d(x1,y1,x2,y2,xb)
           ras(1,:)=(/x1,y1,xa,ya/)

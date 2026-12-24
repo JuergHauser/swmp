@@ -209,6 +209,11 @@ class WaveFrontTracker:
                 )
 
         self.config_file = str(Path(config_file).resolve()) if config_file else None
+
+        # The Fortran library has no defaults of its own; without a config file
+        # the parameters must come from TrackerOptions
+        if options is None and not config_file:
+            options = TrackerOptions()
         self.options = options
 
         # Store options as dict for serialization to workers
