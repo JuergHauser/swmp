@@ -6,8 +6,8 @@ of configuration files.
 """
 
 from dataclasses import dataclass
-from typing import Optional
 from pathlib import Path
+from typing import Optional
 
 
 @dataclass
@@ -163,25 +163,25 @@ class TrackerOptions:
             Dictionary with option values (excluding file paths)
         """
         return {
-            'earth_radius': self.earth_radius,
-            'coordinate_system': self.coordinate_system,
-            'dt': self.dt,
-            'max_iterations': self.max_iterations,
-            'n_bichar_nodes': self.n_bichar_nodes,
-            'ode_solver': self.ode_solver,
-            'interpolator': self.interpolator,
-            'computation_mode': self.computation_mode,
-            'max_arrivals': self.max_arrivals,
-            'source_specific_receivers': self.source_specific_receivers,
-            'extract_raypaths': self.extract_raypaths,
-            'extract_wavefronts': self.extract_wavefronts,
-            'extract_frechet': self.extract_frechet,
-            'raypath_storage': self.raypath_storage,
-            'wavefront_interval': self.wavefront_interval,
+            "earth_radius": self.earth_radius,
+            "coordinate_system": self.coordinate_system,
+            "dt": self.dt,
+            "max_iterations": self.max_iterations,
+            "n_bichar_nodes": self.n_bichar_nodes,
+            "ode_solver": self.ode_solver,
+            "interpolator": self.interpolator,
+            "computation_mode": self.computation_mode,
+            "max_arrivals": self.max_arrivals,
+            "source_specific_receivers": self.source_specific_receivers,
+            "extract_raypaths": self.extract_raypaths,
+            "extract_wavefronts": self.extract_wavefronts,
+            "extract_frechet": self.extract_frechet,
+            "raypath_storage": self.raypath_storage,
+            "wavefront_interval": self.wavefront_interval,
         }
 
     @classmethod
-    def from_config_file(cls, config_file: str) -> 'TrackerOptions':
+    def from_config_file(cls, config_file: str) -> "TrackerOptions":
         """Parse options from RAT configuration file.
 
         Args:
@@ -199,8 +199,12 @@ class TrackerOptions:
             raise FileNotFoundError(f"Configuration file not found: {config_file}")
 
         # Read configuration file
-        with open(config_path, 'r') as f:
-            lines = [line.split('!')[0].strip() for line in f if line.strip() and not line.strip().startswith('!')]
+        with open(config_path) as f:
+            lines = [
+                line.split("!")[0].strip()
+                for line in f
+                if line.strip() and not line.strip().startswith("!")
+            ]
 
         # Parse file paths (first 3 non-empty lines)
         velocity_file = lines[0] if len(lines) > 0 else None

@@ -5,7 +5,8 @@ following the pyfm2d pattern for parallel execution.
 """
 
 from dataclasses import dataclass, field
-from typing import List, Optional, Dict, Tuple
+from typing import Optional
+
 import numpy as np
 import numpy.typing as npt
 
@@ -43,9 +44,7 @@ class WaveFrontTrackerResult:
     """
 
     # Arrival data (flattened arrays)
-    source_ids: npt.NDArray[np.int32] = field(
-        default_factory=lambda: np.array([], dtype=np.int32)
-    )
+    source_ids: npt.NDArray[np.int32] = field(default_factory=lambda: np.array([], dtype=np.int32))
     receiver_ids: npt.NDArray[np.int32] = field(
         default_factory=lambda: np.array([], dtype=np.int32)
     )
@@ -63,20 +62,20 @@ class WaveFrontTrackerResult:
     )
 
     # Raypaths (list of dicts)
-    raypaths: List[Dict] = field(default_factory=list)
+    raypaths: list[dict] = field(default_factory=list)
     # Each dict has keys: source, receiver, arrival, path (ndarray of shape (n, 2))
 
     # Wavefronts (dict by source)
-    wavefronts: Dict[int, List[npt.NDArray]] = field(default_factory=dict)
+    wavefronts: dict[int, list[npt.NDArray]] = field(default_factory=dict)
 
     # Jacobian (Frechet matrix) in COO format
     # Row indices correspond 1:1 with arrivals (source_ids, receiver_ids, arrival_numbers)
     jacobian_rows: Optional[npt.NDArray[np.int32]] = None
     jacobian_cols: Optional[npt.NDArray[np.int32]] = None
     jacobian_vals: Optional[npt.NDArray[np.float64]] = None
-    jacobian_shape: Optional[Tuple[int, int]] = None
+    jacobian_shape: Optional[tuple[int, int]] = None
 
-    def __add__(self, other: 'WaveFrontTrackerResult') -> 'WaveFrontTrackerResult':
+    def __add__(self, other: "WaveFrontTrackerResult") -> "WaveFrontTrackerResult":
         """Merge two result objects (pyfm2d pattern).
 
         This enables reduction aggregation:
@@ -117,10 +116,12 @@ class WaveFrontTrackerResult:
             ncols = max(self.jacobian_shape[1], other.jacobian_shape[1])
             total_rows = self_nrows + other.jacobian_shape[0]
 
-            merged.jacobian_rows = np.concatenate([
-                self.jacobian_rows,
-                other.jacobian_rows + self_nrows,
-            ])
+            merged.jacobian_rows = np.concatenate(
+                [
+                    self.jacobian_rows,
+                    other.jacobian_rows + self_nrows,
+                ]
+            )
             merged.jacobian_cols = np.concatenate([self.jacobian_cols, other.jacobian_cols])
             merged.jacobian_vals = np.concatenate([self.jacobian_vals, other.jacobian_vals])
             merged.jacobian_shape = (total_rows, ncols)
@@ -148,17 +149,21 @@ class WaveFrontTrackerResult:
         """
         try:
             import pandas as pd
-        except ImportError:
-            raise ImportError("pandas is required for to_dataframe(). Install with: pip install pandas")
+        except ImportError as err:
+            raise ImportError(
+                "pandas is required for to_dataframe(). Install with: pip install pandas"
+            ) from err
 
-        return pd.DataFrame({
-            'source': self.source_ids,
-            'receiver': self.receiver_ids,
-            'arrival': self.arrival_numbers,
-            'time': self.travel_times,
-            'azimuth': self.azimuths,
-            'spreading': self.spreading_factors,
-        })
+        return pd.DataFrame(
+            {
+                "source": self.source_ids,
+                "receiver": self.receiver_ids,
+                "arrival": self.arrival_numbers,
+                "time": self.travel_times,
+                "azimuth": self.azimuths,
+                "spreading": self.spreading_factors,
+            }
+        )
 
     def to_sparse_jacobian(self):
         """Convert Jacobian to scipy sparse CSR matrix.
@@ -172,11 +177,10 @@ class WaveFrontTrackerResult:
         """
         try:
             from scipy.sparse import coo_matrix
-        except ImportError:
+        except ImportError as err:
             raise ImportError(
-                "scipy is required for to_sparse_jacobian(). "
-                "Install with: pip install scipy"
-            )
+                "scipy is required for to_sparse_jacobian(). " "Install with: pip install scipy"
+            ) from err
 
         if self.jacobian_vals is None or len(self.jacobian_vals) == 0:
             raise ValueError("No Jacobian data available. Run forward with extract_frechet=True.")

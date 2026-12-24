@@ -3,8 +3,13 @@
 import numpy as np
 import pytest
 
-from pyswmp import VelocityModel2D, Sources, Receivers
-from pyswmp import create_constant_velocity_model, create_gradient_velocity_model
+from pyswmp import (
+    Receivers,
+    Sources,
+    VelocityModel2D,
+    create_constant_velocity_model,
+    create_gradient_velocity_model,
+)
 
 
 class TestVelocityModel2D:
@@ -14,12 +19,7 @@ class TestVelocityModel2D:
         """Test creating a valid velocity model."""
         velocities = np.ones((10, 20), dtype=np.float32)
         model = VelocityModel2D(
-            velocities=velocities,
-            x0=110.0,
-            y0=-45.0,
-            dx=0.5,
-            dy=0.5,
-            cushion_nodes=3
+            velocities=velocities, x0=110.0, y0=-45.0, dx=0.5, dy=0.5, cushion_nodes=3
         )
 
         assert model.nx == 10
@@ -64,13 +64,7 @@ class TestVelocityModel2D:
 
     def test_computed_properties(self):
         """Test computed properties (x1, y1, extent)."""
-        model = VelocityModel2D(
-            velocities=np.ones((10, 20)),
-            x0=110.0,
-            y0=-45.0,
-            dx=0.5,
-            dy=0.4
-        )
+        model = VelocityModel2D(velocities=np.ones((10, 20)), x0=110.0, y0=-45.0, dx=0.5, dy=0.4)
 
         assert model.x1 == 110.0 + 0.5 * 10
         assert model.y1 == -45.0 + 0.4 * 20
@@ -91,10 +85,7 @@ class TestSources:
 
     def test_single_point_source(self):
         """Test creating a single point source."""
-        sources = Sources(
-            positions=np.array([[135.0, -25.0]]),
-            source_type=1
-        )
+        sources = Sources(positions=np.array([[135.0, -25.0]]), source_type=1)
 
         assert sources.n_sources == 1
         assert sources.source_type == 1
@@ -102,11 +93,7 @@ class TestSources:
 
     def test_multiple_point_sources(self):
         """Test creating multiple point sources."""
-        positions = np.array([
-            [130.0, -30.0],
-            [135.0, -25.0],
-            [140.0, -20.0]
-        ])
+        positions = np.array([[130.0, -30.0], [135.0, -25.0], [140.0, -20.0]])
         sources = Sources(positions, source_type=1)
 
         assert sources.n_sources == 3
@@ -122,9 +109,7 @@ class TestSources:
     def test_plane_wave_sources_with_angles(self):
         """Test plane wave sources with angles."""
         sources = Sources(
-            positions=np.array([[135.0, -25.0]]),
-            source_type=2,
-            angles=np.array([45.0])
+            positions=np.array([[135.0, -25.0]]), source_type=2, angles=np.array([45.0])
         )
 
         assert sources.source_type == 2
@@ -141,7 +126,7 @@ class TestSources:
             Sources(
                 positions=np.array([[135.0, -25.0], [140.0, -20.0]]),
                 source_type=2,
-                angles=np.array([45.0])  # Only 1 angle for 2 sources
+                angles=np.array([45.0]),  # Only 1 angle for 2 sources
             )
 
     def test_automatic_zero_angles(self):
@@ -178,11 +163,7 @@ class TestReceivers:
 
     def test_multiple_receivers(self):
         """Test creating multiple receivers."""
-        positions = np.array([
-            [120.0, -40.0],
-            [130.0, -30.0],
-            [140.0, -20.0]
-        ])
+        positions = np.array([[120.0, -40.0], [130.0, -30.0], [140.0, -20.0]])
         receivers = Receivers(positions)
 
         assert receivers.n_receivers == 3
@@ -226,10 +207,7 @@ class TestHelperFunctions:
     def test_create_constant_velocity_model(self):
         """Test creating a constant velocity model."""
         model = create_constant_velocity_model(
-            nx=100, ny=80,
-            x0=110.0, y0=-45.0,
-            dx=0.5, dy=0.5,
-            velocity=3.5
+            nx=100, ny=80, x0=110.0, y0=-45.0, dx=0.5, dy=0.5, velocity=3.5
         )
 
         assert model.nx == 100
@@ -240,12 +218,7 @@ class TestHelperFunctions:
     def test_create_gradient_velocity_model(self):
         """Test creating a gradient velocity model."""
         model = create_gradient_velocity_model(
-            nx=10, ny=10,
-            x0=0.0, y0=0.0,
-            dx=1.0, dy=1.0,
-            v0=3.0,
-            gradient_x=0.1,
-            gradient_y=0.0
+            nx=10, ny=10, x0=0.0, y0=0.0, dx=1.0, dy=1.0, v0=3.0, gradient_x=0.1, gradient_y=0.0
         )
 
         # Check that velocity increases in X direction
@@ -258,12 +231,7 @@ class TestHelperFunctions:
     def test_create_gradient_velocity_model_y_gradient(self):
         """Test creating a gradient velocity model with Y gradient."""
         model = create_gradient_velocity_model(
-            nx=10, ny=10,
-            x0=0.0, y0=0.0,
-            dx=1.0, dy=1.0,
-            v0=3.0,
-            gradient_x=0.0,
-            gradient_y=0.2
+            nx=10, ny=10, x0=0.0, y0=0.0, dx=1.0, dy=1.0, v0=3.0, gradient_x=0.0, gradient_y=0.2
         )
 
         # Check that velocity increases in Y direction

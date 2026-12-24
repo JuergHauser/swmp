@@ -69,7 +69,14 @@ def test_heterogeneous_model_crossing_the_equator_is_reciprocal():
 @pytest.mark.parametrize("lat", [-30.0, 0.0, 30.0])
 def test_azimuth_is_propagation_direction_clockwise_from_north(lat):
     source = (0.0, lat)
-    receivers = [(0.5, lat + 14), (12, lat + 9), (14, lat), (0.5, lat - 14), (-14, lat), (-11, lat + 8)]
+    receivers = [
+        (0.5, lat + 14),
+        (12, lat + 9),
+        (14, lat),
+        (0.5, lat - 14),
+        (-14, lat),
+        (-11, lat + 8),
+    ]
     result = run(global_model(), source, receivers)
     assert len(result.azimuths) == len(receivers)
     for i, azimuth in zip(result.receiver_ids, result.azimuths):
@@ -149,8 +156,12 @@ def test_all_solvers_agree_with_great_circle(ode_solver):
 def test_spreading_in_uniform_medium(interpolator):
     source, receivers = (125, -35), [(120, -30), (128, -33), (125.3, -29), (117, -36)]
     result = run(
-        regional_model(), source, receivers,
-        computation_mode=2, interpolator=interpolator, max_iterations=100,
+        regional_model(),
+        source,
+        receivers,
+        computation_mode=2,
+        interpolator=interpolator,
+        max_iterations=100,
     )
     assert len(result.spreading_factors) == len(receivers)
     # on a uniform sphere the spreading is proportional to sin(distance)
@@ -178,18 +189,19 @@ def test_jacobian_matches_finite_differences():
 
     base = run(model(0.0), source, receivers, extract_frechet=True, **settings)
     predicted = base.to_sparse_jacobian() @ np.pad(direction, cushion, mode="edge").ravel()
-    plus, minus = (
-        run(model(e), source, receivers, **settings).travel_times
-        for e in (eps, -eps)
-    )
+    plus, minus = (run(model(e), source, receivers, **settings).travel_times for e in (eps, -eps))
     np.testing.assert_allclose(predicted, (plus - minus) / (2 * eps), rtol=0.03, atol=0.4)
 
 
 def test_wavefront_extraction():
     source = (0.0, 0.0)
     result = run(
-        global_model(), source, [(5, 5)],
-        extract_wavefronts=True, wavefront_interval=40, max_iterations=200,
+        global_model(),
+        source,
+        [(5, 5)],
+        extract_wavefronts=True,
+        wavefront_interval=40,
+        max_iterations=200,
     )
     wavefronts = result.wavefronts[1]
     assert len(wavefronts) == 5
@@ -202,8 +214,11 @@ def test_wavefront_extraction():
 
 def test_wavefronts_are_split_at_the_model_boundary():
     result = run(
-        regional_model(), (125, -35), [(120, -30)],
-        extract_wavefronts=True, wavefront_interval=50,
+        regional_model(),
+        (125, -35),
+        [(120, -30)],
+        extract_wavefronts=True,
+        wavefront_interval=50,
     )
     wavefronts = result.wavefronts[1]
     # the first wavefront is complete, the later ones have left the model in places

@@ -4,21 +4,31 @@ This module provides the WaveFrontTracker class with support for
 pool-based parallel execution following the pyfm2d pattern.
 """
 
-from pathlib import Path
-from functools import reduce
 import operator
-from typing import Optional
 import warnings
+from functools import reduce
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ._libswmp import LibSWMP, SWMPError
+from ._libswmp import LibSWMP
 from .results import WaveFrontTrackerResult
+
+if TYPE_CHECKING:
+    from .data import Receivers, Sources, VelocityModel2D
+    from .options import TrackerOptions
 
 
 def _calc_single_source_worker(
-    model_dict, sources_dict, receivers_dict, options_dict,
-    source_id, enable_raypaths, enable_wavefronts, enable_frechet=False,
+    model_dict,
+    sources_dict,
+    receivers_dict,
+    options_dict,
+    source_id,
+    enable_raypaths,
+    enable_wavefronts,
+    enable_frechet=False,
 ):
     """Worker function for parallel source processing.
 
@@ -38,34 +48,35 @@ def _calc_single_source_worker(
     Returns:
         WaveFrontTrackerResult for this source
     """
-    from .options import TrackerOptions
-    from .data import VelocityModel2D, Sources, Receivers
     import numpy as np
+
+    from .data import Receivers, Sources, VelocityModel2D
+    from .options import TrackerOptions
 
     lib = LibSWMP()
 
     try:
         # Reconstruct data objects from dicts
         model = VelocityModel2D(
-            velocities=np.asarray(model_dict['velocities'], dtype=np.float32),
-            x0=model_dict['x0'],
-            y0=model_dict['y0'],
-            dx=model_dict['dx'],
-            dy=model_dict['dy'],
-            cushion_nodes=model_dict['cushion_nodes'],
+            velocities=np.asarray(model_dict["velocities"], dtype=np.float32),
+            x0=model_dict["x0"],
+            y0=model_dict["y0"],
+            dx=model_dict["dx"],
+            dy=model_dict["dy"],
+            cushion_nodes=model_dict["cushion_nodes"],
         )
         lib.set_velocity_model(model)
 
         sources = Sources(
-            positions=np.asarray(sources_dict['positions'], dtype=np.float64),
-            source_type=sources_dict['source_type'],
+            positions=np.asarray(sources_dict["positions"], dtype=np.float64),
+            source_type=sources_dict["source_type"],
         )
         lib.set_sources(sources)
 
         receivers = Receivers(
-            positions=np.asarray(receivers_dict['positions'], dtype=np.float64),
+            positions=np.asarray(receivers_dict["positions"], dtype=np.float64),
         )
-        max_arrivals = options_dict.get('max_arrivals', 10) if options_dict else 10
+        max_arrivals = options_dict.get("max_arrivals", 10) if options_dict else 10
         lib.set_receivers(receivers, max_arrivals=max_arrivals)
 
         # Apply options
@@ -160,12 +171,12 @@ class WaveFrontTracker:
     def __init__(
         self,
         model_or_config=None,
-        options: 'TrackerOptions' = None,
+        options: "TrackerOptions" = None,
         *,
         config_file: str = None,
-        model: 'VelocityModel2D' = None,
-        sources: 'Sources' = None,
-        receivers: 'Receivers' = None,
+        model: "VelocityModel2D" = None,
+        sources: "Sources" = None,
+        receivers: "Receivers" = None,
     ):
         """Initialize WaveFrontTracker.
 
@@ -189,14 +200,16 @@ class WaveFrontTracker:
             sources: Sources instance (legacy keyword, or use forward() argument)
             receivers: Receivers instance (legacy keyword, or use forward() argument)
         """
+        from .data import VelocityModel2D
         from .options import TrackerOptions
-        from .data import VelocityModel2D, Sources, Receivers
 
         # Resolve first positional argument
         if model_or_config is not None:
             if isinstance(model_or_config, (str, Path)):
                 if config_file is not None:
-                    raise ValueError("Cannot provide both positional config path and config_file keyword")
+                    raise ValueError(
+                        "Cannot provide both positional config path and config_file keyword"
+                    )
                 config_file = str(Path(model_or_config).resolve())
             elif isinstance(model_or_config, VelocityModel2D):
                 if model is not None:
@@ -291,7 +304,7 @@ class WaveFrontTracker:
             source: Sources object or np.ndarray of positions
             receivers: Receivers object or np.ndarray of positions
         """
-        from .data import Sources, Receivers
+        from .data import Receivers, Sources
 
         # Auto-wrap numpy arrays
         if isinstance(source, np.ndarray):
@@ -322,21 +335,21 @@ class WaveFrontTracker:
             Tuple of (model_dict, sources_dict, receivers_dict)
         """
         model_dict = {
-            'velocities': self._model.velocities,
-            'x0': self._model.x0,
-            'y0': self._model.y0,
-            'dx': self._model.dx,
-            'dy': self._model.dy,
-            'cushion_nodes': self._model.cushion_nodes,
+            "velocities": self._model.velocities,
+            "x0": self._model.x0,
+            "y0": self._model.y0,
+            "dx": self._model.dx,
+            "dy": self._model.dy,
+            "cushion_nodes": self._model.cushion_nodes,
         }
 
         sources_dict = {
-            'positions': self._sources.positions,
-            'source_type': self._sources.source_type,
+            "positions": self._sources.positions,
+            "source_type": self._sources.source_type,
         }
 
         receivers_dict = {
-            'positions': self._receivers.positions,
+            "positions": self._receivers.positions,
         }
 
         return model_dict, sources_dict, receivers_dict
@@ -357,7 +370,7 @@ class WaveFrontTracker:
         module = type(pool).__module__
 
         # Check for ThreadPoolExecutor (incompatible)
-        if 'ThreadPool' in pool_type:
+        if "ThreadPool" in pool_type:
             raise ValueError(
                 "ThreadPoolExecutor is not supported. Each worker needs an "
                 "independent Fortran library instance, which requires separate "
@@ -365,20 +378,21 @@ class WaveFrontTracker:
             )
 
         # Detect concurrent.futures ProcessPoolExecutor
-        if 'concurrent.futures' in module and 'Process' in pool_type:
-            return 'process'
+        if "concurrent.futures" in module and "Process" in pool_type:
+            return "process"
 
         # Detect schwimmbad pools
-        if 'schwimmbad' in module:
-            return 'schwimmbad'
+        if "schwimmbad" in module:
+            return "schwimmbad"
 
         # Unknown pool type - warn but try to proceed with map interface
         warnings.warn(
             f"Unknown pool type: {pool_type} from {module}. "
             "Attempting to use map() interface. "
-            "If this fails, use ProcessPoolExecutor or schwimmbad pools."
+            "If this fails, use ProcessPoolExecutor or schwimmbad pools.",
+            stacklevel=2,
         )
-        return 'schwimmbad'
+        return "schwimmbad"
 
     def _resolve_extraction_flags(self, extract_raypaths, extract_wavefronts):
         """Resolve extraction flags from arguments vs options.
@@ -456,8 +470,14 @@ class WaveFrontTracker:
         results = []
         for source_id in range(1, self.n_sources + 1):
             result = _calc_single_source_worker(
-                model_dict, sources_dict, receivers_dict, self._options_dict,
-                source_id, extract_raypaths, extract_wavefronts, extract_frechet,
+                model_dict,
+                sources_dict,
+                receivers_dict,
+                self._options_dict,
+                source_id,
+                extract_raypaths,
+                extract_wavefronts,
+                extract_frechet,
             )
             results.append(result)
 
@@ -478,7 +498,9 @@ class WaveFrontTracker:
         for source_id in range(1, self.n_sources + 1):
             self._lib.run_single_source(source_id)
 
-            source_ids, receiver_ids, arrival_nums, times, azis, spfs = self._lib.get_arrivals(source_id)
+            source_ids, receiver_ids, arrival_nums, times, azis, spfs = self._lib.get_arrivals(
+                source_id
+            )
 
             raypaths = []
             if extract_raypaths:
@@ -496,20 +518,22 @@ class WaveFrontTracker:
                 if jac_data is not None:
                     jacobian_rows, jacobian_cols, jacobian_vals, jacobian_shape = jac_data
 
-            results.append(WaveFrontTrackerResult(
-                source_ids=source_ids,
-                receiver_ids=receiver_ids,
-                arrival_numbers=arrival_nums,
-                travel_times=times,
-                azimuths=azis,
-                spreading_factors=spfs,
-                raypaths=raypaths,
-                wavefronts=wavefronts,
-                jacobian_rows=jacobian_rows,
-                jacobian_cols=jacobian_cols,
-                jacobian_vals=jacobian_vals,
-                jacobian_shape=jacobian_shape,
-            ))
+            results.append(
+                WaveFrontTrackerResult(
+                    source_ids=source_ids,
+                    receiver_ids=receiver_ids,
+                    arrival_numbers=arrival_nums,
+                    travel_times=times,
+                    azimuths=azis,
+                    spreading_factors=spfs,
+                    raypaths=raypaths,
+                    wavefronts=wavefronts,
+                    jacobian_rows=jacobian_rows,
+                    jacobian_cols=jacobian_cols,
+                    jacobian_vals=jacobian_vals,
+                    jacobian_shape=jacobian_shape,
+                )
+            )
 
         return reduce(operator.add, results)
 
@@ -518,14 +542,22 @@ class WaveFrontTracker:
         model_dict, sources_dict, receivers_dict = self._serialize_data()
 
         worker_args = [
-            (model_dict, sources_dict, receivers_dict, self._options_dict,
-             sid, extract_raypaths, extract_wavefronts, extract_frechet)
+            (
+                model_dict,
+                sources_dict,
+                receivers_dict,
+                self._options_dict,
+                sid,
+                extract_raypaths,
+                extract_wavefronts,
+                extract_frechet,
+            )
             for sid in range(1, self.n_sources + 1)
         ]
 
         pool_type = self._detect_pool_type(pool)
 
-        if pool_type == 'process':
+        if pool_type == "process":
             # ProcessPoolExecutor: use submit()
             futures = [pool.submit(_calc_single_source_worker, *a) for a in worker_args]
             results = [f.result() for f in futures]
@@ -552,9 +584,7 @@ class WaveFrontTracker:
             WaveFrontTrackerResult for this source
         """
         if source_id < 1 or source_id > self.n_sources:
-            raise ValueError(
-                f"Source ID {source_id} out of range [1, {self.n_sources}]"
-            )
+            raise ValueError(f"Source ID {source_id} out of range [1, {self.n_sources}]")
 
         do_raypaths, do_wavefronts, do_frechet = self._resolve_extraction_flags(
             extract_raypaths, extract_wavefronts
@@ -563,8 +593,14 @@ class WaveFrontTracker:
         if self._file_free:
             model_dict, sources_dict, receivers_dict = self._serialize_data()
             return _calc_single_source_worker(
-                model_dict, sources_dict, receivers_dict, self._options_dict,
-                source_id, do_raypaths, do_wavefronts, do_frechet,
+                model_dict,
+                sources_dict,
+                receivers_dict,
+                self._options_dict,
+                source_id,
+                do_raypaths,
+                do_wavefronts,
+                do_frechet,
             )
         else:
             # Deprecated file-based path: use library directly
@@ -575,7 +611,9 @@ class WaveFrontTracker:
                 self._lib.set_do_frechet(True)
 
             self._lib.run_single_source(source_id)
-            source_ids, receiver_ids, arrival_nums, times, azis, spfs = self._lib.get_arrivals(source_id)
+            source_ids, receiver_ids, arrival_nums, times, azis, spfs = self._lib.get_arrivals(
+                source_id
+            )
 
             raypaths = []
             if do_raypaths:

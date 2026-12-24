@@ -56,8 +56,9 @@ class Visualisation:
         >>> fig = vis.plot_raypaths()
     """
 
-    def __init__(self, model: VelocityModel2D, result: WaveFrontTrackerResult = None,
-                 interpolate=4):
+    def __init__(
+        self, model: VelocityModel2D, result: WaveFrontTrackerResult = None, interpolate=4
+    ):
         self.model = model
         self.result = result
         # B-spline-interpolated model for display (matches what the ray tracer sees)
@@ -94,7 +95,7 @@ class Visualisation:
         y = np.linspace(m.y0, m.y0 + m.dy * (m.ny - 1), m.ny)
         yy, xx = np.meshgrid(y, x)
 
-        plot_kwargs = dict(cmap=cmap, transform=ccrs.PlateCarree())
+        plot_kwargs = {"cmap": cmap, "transform": ccrs.PlateCarree()}
         plot_kwargs.update(kwargs)
 
         return ax.pcolormesh(xx, yy, m.velocities, **plot_kwargs)
@@ -144,8 +145,7 @@ class Visualisation:
             for arrival_num, paths in sorted(by_arrival.items()):
                 color = _TARNISH_COLORS[(arrival_num - 1) % len(_TARNISH_COLORS)]
                 for path in paths:
-                    ax.plot(path[:, 0], path[:, 1], linewidth=1, color=color,
-                            transform=transform)
+                    ax.plot(path[:, 0], path[:, 1], linewidth=1, color=color, transform=transform)
 
         fig.colorbar(cm, ax=ax, orientation="horizontal")
         return fig
@@ -170,10 +170,9 @@ class Visualisation:
 
         # Wavefronts (black lines)
         if self.result is not None and self.result.wavefronts:
-            for src_id, wf_list in self.result.wavefronts.items():
+            for _src_id, wf_list in self.result.wavefronts.items():
                 for wf in wf_list:
-                    ax.plot(wf[:, 0], wf[:, 1], linewidth=1, color="k",
-                            transform=transform)
+                    ax.plot(wf[:, 0], wf[:, 1], linewidth=1, color="k", transform=transform)
 
         # Raypaths (coloured by arrival number, first arrivals underneath)
         if self.result is not None and self.result.raypaths:
@@ -184,8 +183,7 @@ class Visualisation:
             for arrival_num, paths in sorted(by_arrival.items()):
                 color = _TARNISH_COLORS[(arrival_num - 1) % len(_TARNISH_COLORS)]
                 for path in paths:
-                    ax.plot(path[:, 0], path[:, 1], linewidth=1, color=color,
-                            transform=transform)
+                    ax.plot(path[:, 0], path[:, 1], linewidth=1, color=color, transform=transform)
 
         fig.colorbar(cm, ax=ax, orientation="horizontal")
         return fig

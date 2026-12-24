@@ -1,6 +1,7 @@
 """Unit tests for pyswmp.options module."""
 
 import pytest
+
 from pyswmp import TrackerOptions
 
 
@@ -19,12 +20,7 @@ class TestTrackerOptions:
 
     def test_custom_options(self):
         """Test creating options with custom values."""
-        opts = TrackerOptions(
-            dt=0.1,
-            max_iterations=5000,
-            coordinate_system=2,
-            max_arrivals=20
-        )
+        opts = TrackerOptions(dt=0.1, max_iterations=5000, coordinate_system=2, max_arrivals=20)
 
         assert opts.dt == 0.1
         assert opts.max_iterations == 5000
@@ -43,9 +39,7 @@ class TestTrackerOptions:
     def test_boolean_flags(self):
         """Test boolean configuration flags."""
         opts = TrackerOptions(
-            extract_raypaths=True,
-            extract_frechet=True,
-            source_specific_receivers=False
+            extract_raypaths=True, extract_frechet=True, source_specific_receivers=False
         )
 
         assert opts.extract_raypaths is True
@@ -54,26 +48,18 @@ class TestTrackerOptions:
 
     def test_to_dict(self):
         """Test converting options to dictionary."""
-        opts = TrackerOptions(
-            dt=0.1,
-            max_arrivals=15,
-            coordinate_system=2
-        )
+        opts = TrackerOptions(dt=0.1, max_arrivals=15, coordinate_system=2)
 
         opts_dict = opts.to_dict()
 
         assert isinstance(opts_dict, dict)
-        assert opts_dict['dt'] == 0.1
-        assert opts_dict['max_arrivals'] == 15
-        assert opts_dict['coordinate_system'] == 2
+        assert opts_dict["dt"] == 0.1
+        assert opts_dict["max_arrivals"] == 15
+        assert opts_dict["coordinate_system"] == 2
 
     def test_from_dict(self):
         """Test creating options from dictionary."""
-        opts_dict = {
-            'dt': 0.2,
-            'max_arrivals': 25,
-            'coordinate_system': 1
-        }
+        opts_dict = {"dt": 0.2, "max_arrivals": 25, "coordinate_system": 1}
 
         opts = TrackerOptions(**opts_dict)
 

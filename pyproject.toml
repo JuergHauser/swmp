@@ -137,7 +137,9 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]  # Allow unused imports in __init__.py
-"test_*.py" = ["F401", "F811"]  # Allow redefinitions in tests
+"test_*.py" = ["F401", "F811", "N806", "SIM117"]  # Allow redefinitions and matrix names in tests
+"examples/*.py" = ["B018", "N803", "N806"]  # marimo cells
+"src/pyswmp/_pyswmp.py" = ["F841", "SIM115"]  # legacy wrapper
 
 [tool.mypy]
 python_version = "3.9"

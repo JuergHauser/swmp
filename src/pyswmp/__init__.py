@@ -15,35 +15,35 @@ Legacy classes (from _pyswmp):
 """
 
 from .__version__ import __version__
-
-# New parallel-capable implementation
-from .solvers import WaveFrontTracker
-from .results import WaveFrontTrackerResult
 from ._libswmp import LibSWMP, SWMPError
-from .options import TrackerOptions
-from .data import (
-    VelocityModel2D,
-    Sources,
-    Receivers,
-    create_constant_velocity_model,
-    create_gradient_velocity_model,
-    add_gaussian_anomaly,
-    write_velocity_model_file,
-    write_sources_file,
-    write_receivers_file,
-    write_config_file,
-)
-
-# Visualisation (new file-free implementation)
-from .plotting import Visualisation
 
 # Legacy classes (for backward compatibility)
 from ._pyswmp import (
-    VelocityModel,
-    TravelTimeData,
-    VelocityModelGenerator,
     ObservationGenerator,
+    TravelTimeData,
+    VelocityModel,
+    VelocityModelGenerator,
 )
+from .data import (
+    Receivers,
+    Sources,
+    VelocityModel2D,
+    add_gaussian_anomaly,
+    create_constant_velocity_model,
+    create_gradient_velocity_model,
+    write_config_file,
+    write_receivers_file,
+    write_sources_file,
+    write_velocity_model_file,
+)
+from .options import TrackerOptions
+
+# Visualisation (new file-free implementation)
+from .plotting import Visualisation
+from .results import WaveFrontTrackerResult
+
+# New parallel-capable implementation
+from .solvers import WaveFrontTracker
 
 __all__ = [
     # Version

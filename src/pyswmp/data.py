@@ -5,8 +5,12 @@ simulations programmatically without requiring input files.
 """
 
 from dataclasses import dataclass
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
+
 import numpy as np
+
+if TYPE_CHECKING:
+    from .options import TrackerOptions
 
 
 @dataclass
@@ -181,7 +185,9 @@ class Sources:
 
         # Validate source type
         if self.source_type not in [1, 2]:
-            raise ValueError(f"source_type must be 1 (point) or 2 (plane wave), got {self.source_type}")
+            raise ValueError(
+                f"source_type must be 1 (point) or 2 (plane wave), got {self.source_type}"
+            )
 
         # Validate angles if provided
         if self.angles is not None:
@@ -283,7 +289,7 @@ def create_constant_velocity_model(
     dx: float,
     dy: float,
     velocity: float,
-    cushion_nodes: int = 3
+    cushion_nodes: int = 3,
 ) -> VelocityModel2D:
     """Create a constant velocity model.
 
@@ -327,29 +333,27 @@ def write_sources_file(sources: Sources, filename: str):
     from pathlib import Path
 
     # Security: Validate number of sources
-    MAX_SOURCES = 1_000_000
-    if sources.n_sources > MAX_SOURCES:
-        raise ValueError(
-            f"Too many sources: {sources.n_sources:,} (max {MAX_SOURCES:,})"
-        )
+    max_sources = 1_000_000
+    if sources.n_sources > max_sources:
+        raise ValueError(f"Too many sources: {sources.n_sources:,} (max {max_sources:,})")
 
     output_path = Path(filename).resolve()
 
-    with open(output_path, 'wb') as f:
+    with open(output_path, "wb") as f:
         # Write number of sources as integer (4 bytes)
-        f.write(struct.pack('i', sources.n_sources))
+        f.write(struct.pack("i", sources.n_sources))
 
         # Write source type as integer (4 bytes)
-        f.write(struct.pack('i', sources.source_type))
+        f.write(struct.pack("i", sources.source_type))
 
         # Write positions as doubles (8 bytes each)
         for i in range(sources.n_sources):
-            f.write(struct.pack('d', sources.positions[i, 0]))  # x/lon
-            f.write(struct.pack('d', sources.positions[i, 1]))  # y/lat
+            f.write(struct.pack("d", sources.positions[i, 0]))  # x/lon
+            f.write(struct.pack("d", sources.positions[i, 1]))  # y/lat
 
         # Write angles as doubles (8 bytes each)
         for i in range(sources.n_sources):
-            f.write(struct.pack('d', sources.angles[i]))
+            f.write(struct.pack("d", sources.angles[i]))
 
 
 def write_receivers_file(receivers: Receivers, filename: str):
@@ -370,22 +374,20 @@ def write_receivers_file(receivers: Receivers, filename: str):
     from pathlib import Path
 
     # Security: Validate number of receivers
-    MAX_RECEIVERS = 10_000_000
-    if receivers.n_receivers > MAX_RECEIVERS:
-        raise ValueError(
-            f"Too many receivers: {receivers.n_receivers:,} (max {MAX_RECEIVERS:,})"
-        )
+    max_receivers = 10_000_000
+    if receivers.n_receivers > max_receivers:
+        raise ValueError(f"Too many receivers: {receivers.n_receivers:,} (max {max_receivers:,})")
 
     output_path = Path(filename).resolve()
 
-    with open(output_path, 'wb') as f:
+    with open(output_path, "wb") as f:
         # Write number of receivers as integer (4 bytes)
-        f.write(struct.pack('i', receivers.n_receivers))
+        f.write(struct.pack("i", receivers.n_receivers))
 
         # Write positions as doubles (8 bytes each)
         for i in range(receivers.n_receivers):
-            f.write(struct.pack('d', receivers.positions[i, 0]))  # x/lon
-            f.write(struct.pack('d', receivers.positions[i, 1]))  # y/lat
+            f.write(struct.pack("d", receivers.positions[i, 0]))  # x/lon
+            f.write(struct.pack("d", receivers.positions[i, 1]))  # y/lat
 
 
 def create_gradient_velocity_model(
@@ -398,7 +400,7 @@ def create_gradient_velocity_model(
     v0: float,
     gradient_x: float = 0.0,
     gradient_y: float = 0.0,
-    cushion_nodes: int = 3
+    cushion_nodes: int = 3,
 ) -> VelocityModel2D:
     """Create a velocity model with linear gradient.
 
@@ -426,7 +428,7 @@ def create_gradient_velocity_model(
     """
     x = np.arange(nx) * dx + x0
     y = np.arange(ny) * dy + y0
-    xx, yy = np.meshgrid(x, y, indexing='ij')
+    xx, yy = np.meshgrid(x, y, indexing="ij")
 
     velocities = v0 + gradient_x * (xx - x0) + gradient_y * (yy - y0)
     return VelocityModel2D(velocities.astype(np.float32), x0, y0, dx, dy, cushion_nodes)
@@ -460,10 +462,10 @@ def add_gaussian_anomaly(
     """
     x = np.arange(model.nx) * model.dx + model.x0
     y = np.arange(model.ny) * model.dy + model.y0
-    xx, yy = np.meshgrid(x, y, indexing='ij')
+    xx, yy = np.meshgrid(x, y, indexing="ij")
 
     anomaly = amplitude * np.exp(
-        -((xx - cx) ** 2 / (2 * sigma_x ** 2) + (yy - cy) ** 2 / (2 * sigma_y ** 2))
+        -((xx - cx) ** 2 / (2 * sigma_x**2) + (yy - cy) ** 2 / (2 * sigma_y**2))
     )
     velocities = model.velocities + anomaly.astype(np.float32)
     return VelocityModel2D(velocities, model.x0, model.y0, model.dx, model.dy, model.cushion_nodes)
@@ -495,27 +497,27 @@ def write_velocity_model_file(model: VelocityModel2D, filename: str):
     estimated_size = header_size + data_size
 
     # Check size limit (1GB = 1,073,741,824 bytes)
-    MAX_FILE_SIZE = 1_073_741_824
-    if estimated_size > MAX_FILE_SIZE:
+    max_file_size = 1_073_741_824
+    if estimated_size > max_file_size:
         raise ValueError(
-            f"Model too large: {estimated_size:,} bytes (max {MAX_FILE_SIZE:,} bytes). "
+            f"Model too large: {estimated_size:,} bytes (max {max_file_size:,} bytes). "
             f"Model has {model.nx} x {model.ny} grid points."
         )
 
-    with open(output_path, 'wb') as f:
+    with open(output_path, "wb") as f:
         # Write header: x0, y0, nx, ny, dx, dy, cn (all as doubles except nx, ny, cn as ints)
-        f.write(struct.pack('d', model.x0))
-        f.write(struct.pack('d', model.y0))
-        f.write(struct.pack('i', model.nx))
-        f.write(struct.pack('i', model.ny))
-        f.write(struct.pack('d', model.dx))
-        f.write(struct.pack('d', model.dy))
-        f.write(struct.pack('i', model.cushion_nodes))
+        f.write(struct.pack("d", model.x0))
+        f.write(struct.pack("d", model.y0))
+        f.write(struct.pack("i", model.nx))
+        f.write(struct.pack("i", model.ny))
+        f.write(struct.pack("d", model.dx))
+        f.write(struct.pack("d", model.dy))
+        f.write(struct.pack("i", model.cushion_nodes))
 
         # Write velocity values in Fortran order (column-major)
         vel_fortran = np.asfortranarray(model.velocities)
         for val in vel_fortran.ravel():
-            f.write(struct.pack('f', val))  # float32
+            f.write(struct.pack("f", val))  # float32
 
 
 def write_config_file(
@@ -524,7 +526,7 @@ def write_config_file(
     sources_file: str,
     receivers_file: str,
     output_dir: str = "output",
-    options: Optional['TrackerOptions'] = None
+    options: Optional["TrackerOptions"] = None,
 ):
     """Write a RAT configuration file.
 
@@ -551,18 +553,27 @@ def write_config_file(
 
     # Create output directory if it doesn't exist
     from pathlib import Path
+
     Path(output_dir).mkdir(exist_ok=True)
 
-    with open(filename, 'w') as f:
-        f.write("!-------------------------------------------------------------------------------\n")
+    with open(filename, "w") as f:
+        f.write(
+            "!-------------------------------------------------------------------------------\n"
+        )
         f.write("! input files\n")
-        f.write("!-------------------------------------------------------------------------------\n")
+        f.write(
+            "!-------------------------------------------------------------------------------\n"
+        )
         f.write(f"{velocity_file}  ! velocity model\n")
         f.write(f"{sources_file}  ! sources\n")
         f.write(f"{receivers_file}  ! receivers\n")
-        f.write("!-------------------------------------------------------------------------------\n")
+        f.write(
+            "!-------------------------------------------------------------------------------\n"
+        )
         f.write("! ray tracing parameters\n")
-        f.write("!-------------------------------------------------------------------------------\n")
+        f.write(
+            "!-------------------------------------------------------------------------------\n"
+        )
         f.write(f"{options.dt}  ! ode solver time step size\n")
         f.write(f"{options.max_iterations}  ! maximum number of iterations\n")
         f.write(f"{options.n_bichar_nodes}  ! number of nodes on the bicharacteristic strip\n")
@@ -570,26 +581,40 @@ def write_config_file(
         f.write(f"{options.ode_solver}  ! 4th ordRK (1) 5th ord RK (2) 5th ord adaptive RK (3)\n")
         f.write(f"{options.interpolator}  ! interpolator (1) linear) (2) weighted average\n")
         f.write(f"{options.max_arrivals}  ! maximum number of arrivals for a receiver\n")
-        f.write(f"{options.coordinate_system}  ! (1) Cartesian cubic b splines (2) Spherical splines\n")
+        f.write(
+            f"{options.coordinate_system}  ! (1) Cartesian cubic b splines (2) Spherical splines\n"
+        )
         f.write(f"{options.earth_radius}  ! radius of the earth\n")
-        f.write(f"{1 if options.source_specific_receivers else 0}  ! source specific receiver configuration no/yes 0/1\n")
+        f.write(
+            f"{1 if options.source_specific_receivers else 0}  ! source specific receiver configuration no/yes 0/1\n"
+        )
 
         # For now, we'll skip the receiver mode file if source_specific_receivers is False
         if options.source_specific_receivers and options.receiver_mode_file:
             f.write(f"{options.receiver_mode_file}  ! receiver configuration\n")
         else:
-            f.write(f"recmode.dat  ! receiver configuration (not used)\n")
+            f.write("recmode.dat  ! receiver configuration (not used)\n")
 
-        f.write("!-------------------------------------------------------------------------------\n")
+        f.write(
+            "!-------------------------------------------------------------------------------\n"
+        )
         f.write("! output\n")
-        f.write("!-------------------------------------------------------------------------------\n")
+        f.write(
+            "!-------------------------------------------------------------------------------\n"
+        )
         f.write(f"{options.wavefront_interval}  ! store every n-th wavefront\n")
         f.write(f"{1 if options.extract_raypaths else 0}  ! ray path extraction no/yes 0/1\n")
-        f.write(f"{options.raypath_storage}  ! ray storage (0) no (1) one file (2) sorted by arrival (3) both\n")
+        f.write(
+            f"{options.raypath_storage}  ! ray storage (0) no (1) one file (2) sorted by arrival (3) both\n"
+        )
         f.write(f"{1 if options.extract_frechet else 0}  ! frechet derivatives no/yes 0/1\n")
-        f.write("!-------------------------------------------------------------------------------\n")
+        f.write(
+            "!-------------------------------------------------------------------------------\n"
+        )
         f.write("! output files\n")
-        f.write("!-------------------------------------------------------------------------------\n")
+        f.write(
+            "!-------------------------------------------------------------------------------\n"
+        )
         f.write(f"{output_dir}/arrivals.dat  ! arrival time\n")
         f.write(f"{output_dir}/wafpos.dat  ! wavefront positions\n")
         f.write(f"{output_dir}/raypaths.dat  ! raypaths\n")
