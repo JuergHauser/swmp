@@ -28,15 +28,15 @@ jobs:
 
     - name: Check code formatting with black
       run: |
-        black --check --diff src/ examples/ test/
+        black --check --diff src/ examples/ tests/
 
     - name: Check import sorting with isort
       run: |
-        isort --check-only --diff src/ examples/ test/
+        isort --check-only --diff src/ examples/ tests/
 
     - name: Lint with ruff
       run: |
-        ruff check src/ examples/ test/
+        ruff check src/ examples/ tests/
 
     - name: Type check with mypy
       run: |

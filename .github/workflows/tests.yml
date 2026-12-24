@@ -69,8 +69,10 @@ jobs:
 
     - name: Run example scripts
       run: |
-        python examples/basic_usage.py || echo "Basic usage example failed (expected if test data missing)"
-        python examples/file_free_example.py || echo "File-free example failed (expected if test data missing)"
+        pip install marimo
+        for example in examples/0*.py; do
+          MPLBACKEND=Agg python "$example"
+        done
 
   build:
     name: Build distribution
@@ -107,7 +109,7 @@ jobs:
       run: twine check dist/*
 
     - name: Upload artifacts
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
         name: distributions
         path: dist/

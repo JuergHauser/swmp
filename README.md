@@ -35,7 +35,7 @@ This version includes several modernizations over the original implementation:
 
 ```bash
 # Requires: Python 3.9+, gfortran, CMake 3.15+
-git clone https://github.com/yourusername/swmp.git
+git clone https://github.com/JuergHauser/swmp.git
 cd swmp
 pip install -e .
 ```
@@ -72,7 +72,7 @@ receivers = pyswmp.Receivers(
 
 # Configure ray tracing options
 options = pyswmp.TrackerOptions(
-    coordinate_system=2,  # Spherical coordinates
+    coordinate_system=2,  # Spherical coordinates (1 = Cartesian, positions in km)
     max_arrivals=10       # Maximum arrivals per receiver
 )
 
@@ -118,25 +118,29 @@ with MPIPool() as pool:
     result = tracker.forward(pool=pool)
 ```
 
+### Conventions
+
+- Azimuths are the propagation direction at the receiver, in degrees clockwise
+  from north, in [0, 360).
+- `extract_wavefronts=True` returns every `wavefront_interval`-th wavefront in
+  `result.wavefronts[source_id]`, as a list of `(n, 2)` arrays.
+- In spherical coordinates wavefronts are not followed within 1 degree of the
+  poles, nor across the edges of the model (including the date line).
+
 ## Documentation
 
-- **[API Guide](PROGRAMMATIC_API.md)** - Complete programmatic API reference
-- **[File-Free API Status](FILE_FREE_API_STATUS.md)** - Implementation status and migration guide
-- **[Examples](examples/)** - Working examples and Jupyter notebooks
-  - `basic_usage.py` - Simple wavefront tracking
-  - `file_free_example.py` - In-memory operation
-  - `parallel_forward.py` - Parallel execution
-  - `programmatic_example.py` - Complete workflow
-- **[Scientific Paper](doc/Hauser_et_al._2008.pdf)** - Original methodology
+API documentation is in [docs/](docs/index.html).
 
 ## Examples
 
-The `examples/` directory contains several demonstrations:
+The [examples/](examples/) directory contains [marimo](https://marimo.io)
+notebooks, with pre-rendered versions in [examples/rendered/](examples/rendered/):
 
-- **ausvel/** - Real-world surface wave propagation across Australia
-- **greatcircle/** - Analytical validation with great circle paths
-
-See [examples/README.md](examples/README.md) for detailed descriptions.
+- `01_quickstart.py` - Model setup, forward modelling and plotting
+- `02_great_circle_validation.py` - Accuracy against great circle paths
+- `03_multipathing.py` - Multiple arrivals from velocity anomalies
+- `04_frechet_kernels.py` - Frechet derivatives
+- `05_parallel_execution.py` - Parallel execution over sources
 
 ## Requirements
 
@@ -158,7 +162,8 @@ See [examples/README.md](examples/README.md) for detailed descriptions.
 
 ## Contributing
 
-Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+Contributions are welcome! Install the development tools with `pip install -e ".[dev]"`
+and run `pre-commit install` before opening a pull request.
 
 ## Citation
 

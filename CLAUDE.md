@@ -80,4 +80,5 @@ Layered architecture from low-level to high-level:
 
 - Commit messages: Conventional Commits (`feat(scope): subject`)
 - The `sundry/` directory contains archived legacy code and is excluded from all linting/formatting
-- Wavefront extraction from memory is NOT yet implemented in Fortran (TODO in `_libswmp.py`)
+- Ray angle in Fortran is measured from south towards east; azimuths returned to Python are clockwise from north, [0, 360)
+- All `LibSWMP` instances in one process share the Fortran module state
