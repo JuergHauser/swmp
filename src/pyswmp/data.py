@@ -74,12 +74,12 @@ class VelocityModel2D:
     @property
     def nx(self) -> int:
         """Number of grid points in X direction."""
-        return self.velocities.shape[0]
+        return int(self.velocities.shape[0])
 
     @property
     def ny(self) -> int:
         """Number of grid points in Y direction."""
-        return self.velocities.shape[1]
+        return int(self.velocities.shape[1])
 
     @property
     def x1(self) -> float:
@@ -160,7 +160,7 @@ class Sources:
 
     positions: np.ndarray
     source_type: int = 1
-    angles: Optional[np.ndarray] = None
+    angles: np.ndarray | None = None
 
     def __post_init__(self):
         """Validate source parameters."""

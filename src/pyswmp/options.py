@@ -7,7 +7,6 @@ of configuration files.
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 
 @dataclass
@@ -102,10 +101,10 @@ class TrackerOptions:
     wavefront_interval: int = 100
 
     # File paths (optional - can be provided separately)
-    velocity_file: Optional[str] = None
-    sources_file: Optional[str] = None
-    receivers_file: Optional[str] = None
-    receiver_mode_file: Optional[str] = None
+    velocity_file: str | None = None
+    sources_file: str | None = None
+    receivers_file: str | None = None
+    receiver_mode_file: str | None = None
 
     def __post_init__(self):
         """Validate parameters after initialization."""

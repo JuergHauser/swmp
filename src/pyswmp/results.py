@@ -5,7 +5,6 @@ following the pyfm2d pattern for parallel execution.
 """
 
 from dataclasses import dataclass, field
-from typing import Optional
 
 import numpy as np
 import numpy.typing as npt
@@ -70,10 +69,10 @@ class WaveFrontTrackerResult:
 
     # Jacobian (Frechet matrix) in COO format
     # Row indices correspond 1:1 with arrivals (source_ids, receiver_ids, arrival_numbers)
-    jacobian_rows: Optional[npt.NDArray[np.int32]] = None
-    jacobian_cols: Optional[npt.NDArray[np.int32]] = None
-    jacobian_vals: Optional[npt.NDArray[np.float64]] = None
-    jacobian_shape: Optional[tuple[int, int]] = None
+    jacobian_rows: npt.NDArray[np.int32] | None = None
+    jacobian_cols: npt.NDArray[np.int32] | None = None
+    jacobian_vals: npt.NDArray[np.float64] | None = None
+    jacobian_shape: tuple[int, int] | None = None
 
     def __add__(self, other: "WaveFrontTrackerResult") -> "WaveFrontTrackerResult":
         """Merge two result objects (pyfm2d pattern).
@@ -111,6 +110,11 @@ class WaveFrontTrackerResult:
         has_other_jac = other.jacobian_vals is not None and len(other.jacobian_vals) > 0
 
         if has_self_jac and has_other_jac:
+            if self.jacobian_shape is None or other.jacobian_shape is None:
+                raise ValueError("Cannot merge Jacobians without a shape")
+            if self.jacobian_rows is None or other.jacobian_rows is None:
+                raise ValueError("Cannot merge Jacobians without row indices")
+
             # Offset other's row indices by self's row count
             self_nrows = self.jacobian_shape[0]
             ncols = max(self.jacobian_shape[1], other.jacobian_shape[1])

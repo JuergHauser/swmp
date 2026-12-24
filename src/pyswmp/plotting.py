@@ -57,7 +57,7 @@ class Visualisation:
     """
 
     def __init__(
-        self, model: VelocityModel2D, result: WaveFrontTrackerResult = None, interpolate=4
+        self, model: VelocityModel2D, result: WaveFrontTrackerResult | None = None, interpolate=4
     ):
         self.model = model
         self.result = result
