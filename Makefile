@@ -1,7 +1,10 @@
 NOTEBOOKS := $(wildcard examples/*.py)
 RENDERED  := $(patsubst examples/%.py,examples/rendered/%.html,$(NOTEBOOKS))
 
-.PHONY: render-notebooks clean-notebooks
+.PHONY: docs render-notebooks clean-notebooks
+
+docs:
+	pdoc -o docs pyswmp
 
 render-notebooks: $(RENDERED)
 

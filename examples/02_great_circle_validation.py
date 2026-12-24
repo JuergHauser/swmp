@@ -184,7 +184,7 @@ def _(analytical_times, np, receivers, result):
     # Map receiver_id -> first-arrival travel time
     receiver_to_time = {}
     for rec_id, arr_num, tt in zip(
-        result.receiver_ids, result.arrival_numbers, result.travel_times
+        result.receiver_ids, result.arrival_numbers, result.travel_times, strict=True
     ):
         if arr_num == 1:
             receiver_to_time[rec_id] = tt

@@ -1,7 +1,7 @@
 # Surface Wave Multipathing (SWMP)
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE.txt)
-[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 
 A Python-wrapped Fortran library for surface wave multipathing ray tracing, based on the methodology published in Hauser et al. (2008).
 
@@ -34,7 +34,7 @@ This version includes several modernizations over the original implementation:
 #### From source (recommended for development):
 
 ```bash
-# Requires: Python 3.9+, gfortran, CMake 3.17+
+# Requires: Python 3.11+, gfortran, CMake 3.17+
 git clone https://github.com/JuergHauser/swmp.git
 cd swmp
 pip install -e .
@@ -145,7 +145,7 @@ notebooks, with pre-rendered versions in [examples/rendered/](examples/rendered/
 ## Requirements
 
 ### Build Requirements
-- Python 3.9 or higher
+- Python 3.11 or higher
 - CMake 3.17 or higher
 - Fortran compiler (gfortran recommended)
 

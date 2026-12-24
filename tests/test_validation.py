@@ -85,7 +85,7 @@ def test_great_circle_accuracy_simple():
     # Match results
     receiver_to_time = {}
     for rec_id, arr_num, tt in zip(
-        result.receiver_ids, result.arrival_numbers, result.travel_times
+        result.receiver_ids, result.arrival_numbers, result.travel_times, strict=True
     ):
         if arr_num == 1:
             receiver_to_time[rec_id] = tt
@@ -171,7 +171,7 @@ def test_great_circle_different_velocities(velocity):
     # Match and compute errors
     receiver_to_time = {}
     for rec_id, arr_num, tt in zip(
-        result.receiver_ids, result.arrival_numbers, result.travel_times
+        result.receiver_ids, result.arrival_numbers, result.travel_times, strict=True
     ):
         if arr_num == 1:
             receiver_to_time[rec_id] = tt
@@ -273,7 +273,7 @@ def test_great_circle_accuracy_full():
     # Match and compute errors
     receiver_to_time = {}
     for rec_id, arr_num, tt in zip(
-        result.receiver_ids, result.arrival_numbers, result.travel_times
+        result.receiver_ids, result.arrival_numbers, result.travel_times, strict=True
     ):
         if arr_num == 1:
             receiver_to_time[rec_id] = tt

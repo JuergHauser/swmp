@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Build & Install
 
-Requires: Python 3.9+, CMake 3.17+, gfortran (or Intel/NVIDIA Fortran compiler).
+Requires: Python 3.11+, CMake 3.17+, gfortran (or Intel/NVIDIA Fortran compiler).
 
 ```bash
 pip install -e ".[dev]"          # editable install with dev extras
@@ -38,7 +38,7 @@ pre-commit run --all-files    # run all checks
 black --check src/ tests/     # formatting (line length 100)
 isort --check src/ tests/     # import sorting (profile=black)
 ruff check src/ tests/        # linting
-mypy src/                     # type checking (non-strict, non-blocking in CI)
+mypy src/                     # type checking (non-strict)
 ```
 
 ## Architecture

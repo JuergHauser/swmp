@@ -79,7 +79,7 @@ def test_azimuth_is_propagation_direction_clockwise_from_north(lat):
     ]
     result = run(global_model(), source, receivers)
     assert len(result.azimuths) == len(receivers)
-    for i, azimuth in zip(result.receiver_ids, result.azimuths):
+    for i, azimuth in zip(result.receiver_ids, result.azimuths, strict=True):
         expected = (bearing(receivers[i - 1], source) + 180) % 360
         assert abs((azimuth - expected + 180) % 360 - 180) < 1.0
 
