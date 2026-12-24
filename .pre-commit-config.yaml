@@ -88,6 +88,7 @@ exclude: |
   (?x)^(
       sundry/.*|
       docs/.*|
+      examples/data/.*|
       examples/rendered/.*|
       examples/__marimo__/.*|
       build/.*|
