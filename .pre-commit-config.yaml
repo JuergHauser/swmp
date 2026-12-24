@@ -90,7 +90,6 @@ exclude: |
       docs/.*|
       examples/data/.*|
       examples/rendered/.*|
-      examples/__marimo__/.*|
       build/.*|
       dist/.*|
       \.eggs/.*

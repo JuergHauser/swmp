@@ -15,10 +15,10 @@ pip install -e ".[dev]"          # editable install with dev extras
 pre-commit install               # set up pre-commit hooks
 ```
 
-Manual Fortran build (already done in `build/`):
+Manual Fortran build:
 
 ```bash
-cd build && cmake .. && make
+cmake -S . -B build && cmake --build build
 ```
 
 ## Testing
