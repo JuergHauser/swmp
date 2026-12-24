@@ -53,7 +53,7 @@ docs = [
 ]
 
 [tool.scikit-build]
-cmake.version = ">=3.15"
+cmake.version = ">=3.17"
 cmake.build-type = "Release"
 
 [tool.pytest.ini_options]

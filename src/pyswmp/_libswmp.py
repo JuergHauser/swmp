@@ -52,10 +52,13 @@ def _find_library():
     if ext_suffix:
         lib_patterns.insert(0, f"libswmp{ext_suffix}")
 
-    for pattern in lib_patterns:
-        lib_path = pkg_dir / pattern
-        if lib_path.exists():
-            return str(lib_path)
+    # An editable install keeps the Python files in the source tree but puts the
+    # library into the pyswmp directory in site-packages
+    for directory in [pkg_dir, *(Path(entry) / "pyswmp" for entry in sys.path if entry)]:
+        for pattern in lib_patterns:
+            lib_path = directory / pattern
+            if lib_path.exists():
+                return str(lib_path)
 
     # Check build directory (development case)
     build_dirs = [

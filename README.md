@@ -34,7 +34,7 @@ This version includes several modernizations over the original implementation:
 #### From source (recommended for development):
 
 ```bash
-# Requires: Python 3.9+, gfortran, CMake 3.15+
+# Requires: Python 3.9+, gfortran, CMake 3.17+
 git clone https://github.com/JuergHauser/swmp.git
 cd swmp
 pip install -e .
@@ -146,7 +146,7 @@ notebooks, with pre-rendered versions in [examples/rendered/](examples/rendered/
 
 ### Build Requirements
 - Python 3.9 or higher
-- CMake 3.15 or higher
+- CMake 3.17 or higher
 - Fortran compiler (gfortran recommended)
 
 ### Runtime Dependencies
