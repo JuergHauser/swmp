@@ -23,7 +23,6 @@ import ctypes
 import glob
 import os
 import os.path
-import platform
 
 import cartopy.crs
 import cartopy.feature
@@ -34,6 +33,15 @@ import numpy.ctypeslib
 import scipy
 import scipy.interpolate
 import scipy.sparse
+
+from ._libswmp import _find_library
+
+
+def _get_filepath(function):
+    """Read a file path from one of the library's *_filepath functions."""
+    buffer = ctypes.create_string_buffer(256)
+    function(buffer, ctypes.c_int(len(buffer)))
+    return buffer.raw.decode("UTF-8").rstrip(" \0")
 
 
 def numpy_pointer(array):
@@ -67,11 +75,7 @@ class WaveFrontTracker:
 
     def __init__(self):
         self.tt = TravelTimeData()
-        if "mac" in platform.platform():
-            self.swmp = ctypes.cdll.LoadLibrary("../../modules/libswmp.dylib")
-        else:
-            self.swmp = ctypes.cdll.LoadLibrary("../../modules/libswmp.so")
-        pass
+        self.swmp = ctypes.CDLL(_find_library())
 
     def read_configuration(self, fn_):
         fn = ctypes.c_char_p(fn_.encode("UTF-8"))
@@ -146,16 +150,13 @@ class WaveFrontTracker:
 
     def get_velint(self):
         val = ctypes.c_int(-99)
-        self.swmp.get_dt(ctypes.byref(val))
+        self.swmp.get_velint(ctypes.byref(val))
         return int(val.value)
 
     def forward(self):
         self.swmp.forward()
-        fn = ctypes.c_char_p((" " * 64).encode("UTF-8"))
-        self.swmp.get_arrival_prediction_filepath(fn, ctypes.c_int(len(fn.value)))
-
-        fp = (fn.value.decode("UTF-8")).rstrip()
-        self.tt.pred = numpy.loadtxt(fp)
+        fp = _get_filepath(self.swmp.get_arrival_prediction_filepath)
+        self.tt.pred = numpy.loadtxt(fp, ndmin=2)
 
         fh = open(fp, "w")
         fh.write(f"{numpy.shape(self.tt.pred)[0]}\n")
@@ -228,12 +229,8 @@ class WaveFrontTracker:
         )
         self.swmp.get_model_vector(
             m.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
-            ctypes.byref(x0),
-            ctypes.byref(y0),
             ctypes.byref(nx),
             ctypes.byref(ny),
-            ctypes.byref(dx),
-            ctypes.byref(dy),
             ctypes.byref(cn),
         )
         self.mod.m = numpy.array(m)
@@ -270,12 +267,8 @@ class WaveFrontTracker:
         )
         self.swmp.get_resampled_model_vector(
             m.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
-            ctypes.byref(x0),
-            ctypes.byref(y0),
             ctypes.byref(nx),
             ctypes.byref(ny),
-            ctypes.byref(dx),
-            ctypes.byref(dy),
             ctypes.byref(cn),
         )
         self.resamod.m = numpy.array(m)
@@ -298,15 +291,14 @@ class WaveFrontTracker:
             ctypes.byref(dy),
             ctypes.byref(cn),
         )
-        m = numpy.asfortranarray(m_)
+        m = numpy.ascontiguousarray(m_, dtype=ctypes.c_float).ravel()
+        size = (nx.value + 2 * cn.value) * (ny.value + 2 * cn.value)
+        if m.size != size:
+            raise ValueError(f"model vector must have {size} values, got {m.size}")
         self.swmp.set_model_vector(
             m.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
-            ctypes.byref(x0),
-            ctypes.byref(y0),
             ctypes.byref(nx),
             ctypes.byref(ny),
-            ctypes.byref(dx),
-            ctypes.byref(dy),
             ctypes.byref(cn),
         )
         return
@@ -332,11 +324,11 @@ class WaveFrontTracker:
             jrow_.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
             jcol_.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
             jval_.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
-            ctypes.byref(nnz_),
+            nnz_,
         )
 
-        jrow = numpy.array(jrow_) - 1
-        jcol = numpy.array(jcol_) - 1
+        jrow = jrow_.astype(int) - 1
+        jcol = jcol_.astype(int) - 1
         jval = numpy.array(jval_)
 
         return scipy.sparse.csr_array((jval, (jrow, jcol)), shape=(nr, nc))
@@ -378,37 +370,27 @@ class WaveFrontTracker:
             jrow_.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
             jcol_.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
             jval_.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
-            ctypes.byref(nnz_),
+            nnz_,
         )
 
-        jrow = numpy.array(jrow_) - 1
-        jcol = numpy.array(jcol_) - 1
+        jrow = jrow_.astype(int) - 1
+        jcol = jcol_.astype(int) - 1
         jval = numpy.array(jval_)
 
-        jrow_joint = []
-        jcol_joint = []
-        jval_joint = []
-        nr_joint = numpy.sum(self.pred_mask)
+        # keep the rows with an observation and number them consecutively
+        joint_row = numpy.cumsum(self.pred_mask) - 1
+        keep = self.pred_mask[jrow]
 
-        for i in range(numpy.shape(jval)[0]):
-            if self.pred_mask[int(jrow[i])]:
-                jrow_joint.append(jrow[i])
-                jcol_joint.append(jcol[i])
-                jval_joint.append(jval[i])
-
-        return scipy.sparse.csr_array((jval_joint, (jrow_joint, jcol_joint)), shape=(nr_joint, nc))
-
-        pass
+        return scipy.sparse.csr_array(
+            (jval[keep], (joint_row[jrow[keep]], jcol[keep])),
+            shape=(int(numpy.sum(self.pred_mask)), nc),
+        )
 
 
 class VelocityModelGenerator:
 
     def __init__(self):
-        if "mac" in platform.platform():
-            self.swmp = ctypes.cdll.LoadLibrary("../../modules/libswmp.dylib")
-        else:
-            self.swmp = ctypes.cdll.LoadLibrary("../../modules/libswmp.so")
-        pass
+        self.swmp = ctypes.CDLL(_find_library())
 
     def read_configuration(self, fn_):
         fn = ctypes.c_char_p(fn_.encode("UTF-8"))
@@ -421,11 +403,7 @@ class VelocityModelGenerator:
 class ObservationGenerator:
 
     def __init__(self):
-        if "mac" in platform.platform():
-            self.swmp = ctypes.cdll.LoadLibrary("../../modules/libswmp.dylib")
-        else:
-            self.swmp = ctypes.cdll.LoadLibrary("../../modules/libswmp.so")
-        pass
+        self.swmp = ctypes.CDLL(_find_library())
 
     def read_configuration(self, fn_):
         fn = ctypes.c_char_p(fn_.encode("UTF-8"))
@@ -444,11 +422,9 @@ class Visualisation(WaveFrontTracker):
         pass
 
     def read_raypaths(self):
-        fn = ctypes.c_char_p((" " * 64).encode("UTF-8"))
-        self.swmp.get_raypath_prediction_filepath(fn, ctypes.c_int(len(fn.value)))
-        fp = (fn.value.decode("UTF-8")).rstrip()
-        fpb = fp.rstrip("." + os.path.basename(fp).split(".")[-1])
-        fps = glob.glob(fpb + "*." + os.path.basename(fp).split(".")[-1])
+        fp = _get_filepath(self.swmp.get_raypath_prediction_filepath)
+        base, extension = os.path.splitext(fp)
+        fps = sorted(glob.glob(glob.escape(base) + "*" + extension))
 
         for fp in fps:
             fh = open(fp)
@@ -470,9 +446,7 @@ class Visualisation(WaveFrontTracker):
             self.rp.append(rp)
 
     def read_wavefronts(self):
-        fn = ctypes.c_char_p((" " * 64).encode("UTF-8"))
-        self.swmp.get_wavefront_prediction_filepath(fn, ctypes.c_int(len(fn.value)))
-        fp = (fn.value.decode("UTF-8")).rstrip()
+        fp = _get_filepath(self.swmp.get_wavefront_prediction_filepath)
         fh = open(fp)
         lines = fh.readlines()
         wf = []
@@ -491,7 +465,7 @@ class Visualisation(WaveFrontTracker):
     def get_model_figure(self, nrx_, nry_):
         nrx = ctypes.c_int(nrx_)
         nry = ctypes.c_int(nry_)
-        self.swmp.resample_model(nrx, nry)
+        self.swmp.resample_model(nry, nrx)
         m = self.get_resampled_model_vector()
         x0 = self.resamod.x0
         y0 = self.resamod.y0
@@ -506,7 +480,8 @@ class Visualisation(WaveFrontTracker):
         y = numpy.linspace(y0, y1, ny)
 
         yy, xx = numpy.meshgrid(y, x)
-        zz = numpy.reshape(m, (nx, ny))
+        cn = self.resamod.cn
+        zz = numpy.reshape(m, (nx + 2 * cn, ny + 2 * cn))[cn : cn + nx, cn : cn + ny]
 
         fig = matplotlib.pyplot.figure()
         ax = fig.add_subplot(
@@ -538,7 +513,7 @@ class Visualisation(WaveFrontTracker):
     def get_raypath_figure(self, nrx_, nry_):
         nrx = ctypes.c_int(nrx_)
         nry = ctypes.c_int(nry_)
-        self.swmp.resample_model(nrx, nry)
+        self.swmp.resample_model(nry, nrx)
         m = self.get_resampled_model_vector()
         x0 = self.resamod.x0
         y0 = self.resamod.y0
@@ -553,7 +528,8 @@ class Visualisation(WaveFrontTracker):
         y = numpy.linspace(y0, y1, ny)
 
         yy, xx = numpy.meshgrid(y, x)
-        zz = numpy.reshape(m, (nx, ny))
+        cn = self.resamod.cn
+        zz = numpy.reshape(m, (nx + 2 * cn, ny + 2 * cn))[cn : cn + nx, cn : cn + ny]
 
         fig = matplotlib.pyplot.figure()
         ax = fig.add_subplot(
@@ -613,7 +589,7 @@ class Visualisation(WaveFrontTracker):
     def get_wavefront_figure(self, nrx_, nry_):
         nrx = ctypes.c_int(nrx_)
         nry = ctypes.c_int(nry_)
-        self.swmp.resample_model(nrx, nry)
+        self.swmp.resample_model(nry, nrx)
         m = self.get_resampled_model_vector()
         x0 = self.resamod.x0
         y0 = self.resamod.y0
@@ -628,7 +604,8 @@ class Visualisation(WaveFrontTracker):
         y = numpy.linspace(y0, y1, ny)
 
         yy, xx = numpy.meshgrid(y, x)
-        zz = numpy.reshape(m, (nx, ny))
+        cn = self.resamod.cn
+        zz = numpy.reshape(m, (nx + 2 * cn, ny + 2 * cn))[cn : cn + nx, cn : cn + ny]
 
         fig = matplotlib.pyplot.figure()
         ax = fig.add_subplot(
@@ -686,21 +663,3 @@ class Visualisation(WaveFrontTracker):
         fig.colorbar(cm, orientation="horizontal")
 
         return matplotlib.pyplot.gcf()
-
-
-if __name__ == "__main__":
-    wt = WaveFrontTracker()
-    wt.set_dt(1.0)
-    val = wt.get_dt()
-    print(val)
-
-
-# fn=ctypes.c_char_p(b'rat.in')
-# swmp.read_config_from_file(fn,ctypes.c_int(len(fn.value)))
-
-# dt = ctypes.c_float(0.01)
-# swmp.set_dt(ctypes.byref(dt))
-
-# val = ctypes.c_float(0.01)
-# swmp.get_dt(val)
-# print (val)
