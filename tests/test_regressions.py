@@ -171,6 +171,26 @@ def test_spreading_in_uniform_medium(interpolator):
     np.testing.assert_allclose(result.spreading_factors, width, rtol=0.1)
 
 
+@pytest.mark.parametrize("interpolator", [1, 2])
+def test_spreading_does_not_drift_when_nodes_are_inserted(interpolator):
+    source = (0.0, -45.0)
+    receivers = [(x, y) for x in range(-50, 51, 10) for y in range(-85, -4, 8) if x or y != -45]
+    result = run(
+        global_model(),
+        source,
+        receivers,
+        computation_mode=2,
+        interpolator=interpolator,
+        max_iterations=280,
+    )
+    first = result.arrival_numbers == 1
+    assert first.sum() > 80
+    ids = result.receiver_ids[first]
+    delta = np.array([great_circle(source, receivers[i - 1]) / 6371.0 for i in ids])
+    width = 6371.0 * np.sin(delta) * 2 * np.pi / 75
+    np.testing.assert_allclose(result.spreading_factors[first], width, rtol=0.05)
+
+
 def test_jacobian_matches_finite_differences():
     rng = np.random.default_rng(1)
     x, y = np.meshgrid(np.arange(20), np.arange(20), indexing="ij")

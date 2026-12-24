@@ -329,6 +329,24 @@ type(rat_conf):: conf
 
   !--------------------------------------------------------------------------------!
 
+  subroutine scale_spreading(nod,width)
+    ! Update the spreading factor of a node by the relative change in width of its
+    ! ray tube since the previous time step. Adding the change instead would lose
+    ! part of it whenever inserted nodes have made the tube narrower.
+    use my_types
+    implicit none
+    type(node) :: nod
+    real(kind=dbl),intent(in) :: width
+
+    if (nod%dinr>tiny(1.0_dbl).and.nod%spf>tiny(1.0_dbl)) then
+       nod%spf=nod%spf*width/nod%dinr
+    else
+       nod%spf=nod%spf+(width-nod%dinr)   ! at the source the width is zero
+    end if
+  end subroutine scale_spreading
+
+  !--------------------------------------------------------------------------------!
+
   subroutine update_spfa(head,tail)
 
     use my_types
@@ -358,7 +376,7 @@ type(rat_conf):: conf
        end if
        d=d1+d2
 
-             cur%spf=cur%spf+(d-cur%dinr)
+             call scale_spreading(cur,d)
 
        d1=d2
        cur=>cur%next
@@ -382,7 +400,7 @@ type(rat_conf):: conf
     d=d1+d2
 
 
-       head%spf=head%spf+(d-head%dinr)
+       call scale_spreading(head,d)
 
 
 
@@ -401,7 +419,7 @@ type(rat_conf):: conf
     end if
 d=d1+d2
 
-      tail%spf=tail%spf+(d-tail%dinr)
+      call scale_spreading(tail,d)
 
 
 
