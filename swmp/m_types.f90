@@ -242,7 +242,7 @@ type rabgv_conf
      real(kind=dbl):: bgv
 real(kind=dbl):: mnr
  character(len=strlen):: ofn_mod
- 
+
 end type rabgv_conf
 
   type sia_conf

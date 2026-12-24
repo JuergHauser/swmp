@@ -21,7 +21,7 @@
 ! * m_linalg *
 !
 ! contains function for linear algebra operations using matrices stored
-! in as arrays or in the crs notation. 
+! in as arrays or in the crs notation.
 !
 !   This file is part of mps.
 !   Copyright (C) 2008 Juerg Hauser
@@ -130,7 +130,7 @@ contains
   function mat2crs(mat,thre) result(crs)
 
     ! this subroutine converts a sparse matrix into a matrix stored
-    ! in the compact row storage format only elements > thre are 
+    ! in the compact row storage format only elements > thre are
     ! retained
 
     use my_types
@@ -208,7 +208,7 @@ contains
     do i=1,size(crs%val,1)
        if (j+1<=size(crs%row)) then      ! evt -1
           if (crs%row(j+1)==i) then
-             j=j+1    
+             j=j+1
           end if
        end if
        mat%val(j,crs%col(i))=crs%val(i)
@@ -257,9 +257,9 @@ contains
        b%row(j+1)=b%row(j)+colcount(j)
     end do
 
-    ! we have setup b%row and next assign b%col and b%val, by running thorught 
+    ! we have setup b%row and next assign b%col and b%val, by running thorught
     ! b%val in the natular order for a (which is scatterte order for B).
-    ! for j in 1:n colcount(j) will accumalte the number of elemts visited in 
+    ! for j in 1:n colcount(j) will accumalte the number of elemts visited in
     ! column j
     b%col=0
     b%val=0
@@ -271,7 +271,7 @@ contains
           ! compute the index k1 for A's k-th element in the array B
           k1=b%row(j)+colcount(j)
           ! assing b%val and b%col for this element
-          b%val(k1)=a%val(k)  
+          b%val(k1)=a%val(k)
           b%col(k1)=i
           ! update colcount
           colcount(j)=colcount(j)+1
@@ -315,21 +315,21 @@ contains
   !------------------------------------------------------------------------------!
 
   function crsmatmul(a,b) result(d)
-    ! this subroutine performs the matrix multpilication for two sparse matrices 
+    ! this subroutine performs the matrix multpilication for two sparse matrices
     !
     ! for i=1 to n       loop over rows of A
-    ! for j=1 to n       loop over cols of A 
-    ! for k=1 to n       loop over cols of B 
+    ! for j=1 to n       loop over cols of A
+    ! for k=1 to n       loop over cols of B
     ! c(i,k)=c(i,k)+a(i,j)*b(j,k)
     ! end for
     ! end for
     ! end for
     !
-    ! An efficient method for performing the matrix-matrix multiplication, , 
-    ! involved three nested loops, which essentially, find matching non-empty rows, 
-    ! C(i,:) and A(i,:), find the matching row B(k,:) for each non-zero A(i,k), 
+    ! An efficient method for performing the matrix-matrix multiplication, ,
+    ! involved three nested loops, which essentially, find matching non-empty rows,
+    ! C(i,:) and A(i,:), find the matching row B(k,:) for each non-zero A(i,k),
     ! and then find matching non-zero entries, C(i,j) and B(k,j).
-    ! This can only be done efficiently if the matrix formats for A, B, and C 
+    ! This can only be done efficiently if the matrix formats for A, B, and C
     ! provide efficient access to non-empty rows
 
     use my_types
@@ -372,7 +372,7 @@ contains
                 ptr(b%col(k))=itemp
                 temp(ptr(b%col(k))) = a%val(j)*b%val(k)
                 ind(ptr(b%col(k))) = b%col(k)
-             else 
+             else
                 temp(ptr(b%col(k))) =  temp(ptr(b%col(k)))+a%val(j)*b%val(k)
              end if
 
@@ -381,13 +381,13 @@ contains
        !we need to write these results into a new spare matrix in crs storage notation
        !we have everything for the current row ;-)
        do s = 1,itemp
-          ss=minloc(ind(1:itemp),1)  
+          ss=minloc(ind(1:itemp),1)
           ! might be not so nice, but sorts columwise which needs to be the case for the successfull
           ! multiplication of the resulting crs matrix with another csr storage matrix.The resulting
-          !  crs storage matrix is the formulated according to the definition of the crs storage scheme     
+          !  crs storage matrix is the formulated according to the definition of the crs storage scheme
           c%val(mlast+s) = temp(ss)
           c%col(mlast+s) = ind(ss)
-          ind(ss)=bigint            
+          ind(ss)=bigint
        end do
        mlast = mlast + itemp
        nlast=nlast+1
@@ -459,7 +459,7 @@ call deallocate_crs_matrix(c)
 
     ! for i=1 to n       loop over rows of A
     ! for j=1 to n       loop over cols of A and rwos of B
-    ! for k=1 to n       loop over cols of B 
+    ! for k=1 to n       loop over cols of B
     ! c(i,k)=c(i,k)+a(i,j)*b(j,k)
     ! end for
     ! end for
@@ -484,7 +484,7 @@ call deallocate_crs_matrix(c)
     do i=1,size(a%row,1)-1
        ! loop over the nonzero colum elements of the nonzero row in a
        do j=a%row(i),a%row(i+1)-1
-          ! loop over the corresponding elements in b     
+          ! loop over the corresponding elements in b
           do k=1,b%n2
              jj=a%col(j)
              !    write(*,*) i,jj,k
@@ -512,13 +512,13 @@ call deallocate_crs_matrix(c)
 
     allocate(c%val(size(a%val)+size(b%val)))
     allocate(c%col(size(a%col)+size(b%col)))
-    allocate(c%row(size(a%row)))   
+    allocate(c%row(size(a%row)))
 
 
     ! first verify if we can add them
 
     if (a%n1/=b%n1.or.a%n2/=b%n2) then
-       write(*,*) 'ERR: crsmatadd matrix dimension dont agree' 
+       write(*,*) 'ERR: crsmatadd matrix dimension dont agree'
        stop
     end if
 
@@ -526,7 +526,7 @@ call deallocate_crs_matrix(c)
     c%row(1)=kc
 
     ! loop over all the row in a and b
-    do i=1,a%n1 
+    do i=1,a%n1
        ka=a%row(i)
        kb=b%row(i)
        kamax=a%row(i+1)-1
@@ -593,7 +593,7 @@ call deallocate_crs_matrix(c)
     d%row(a%n1+1)=a%n1+1
     d%n1=a%n1
     d%n2=b%n2
-    
+
     call deallocate_crs_matrix(c)
 
   end function crsmatadd
@@ -702,7 +702,7 @@ call deallocate_crs_matrix(c)
 
   !----------------------------------------------------------------------------!
   function svd_orthogonalization (a,thre) result(b)
-    ! othogonalization for a matrix using singular value decomposition. 
+    ! othogonalization for a matrix using singular value decomposition.
     ! the vectors are also normailzed.
     use my_types
     use my_functions
@@ -761,7 +761,7 @@ call deallocate_crs_matrix(c)
              !  write(*,*) 'j',j
              i=i+1
              b%val(:,i)=u(:,j)
-             
+
 call normalize_vector(b%val(:,i))
           end if
        end do
@@ -794,7 +794,7 @@ call normalize_vector(b%val(:,i))
     real(kind=dbl), allocatable:: u(:,:),s(:,:),v(:,:),si(:,:)
     integer :: i
 
-    ! check for singularity 
+    ! check for singularity
 
     ! decompose a into u,s,v
     call svd_decomposition(a%val,u,s,v)
@@ -809,7 +809,7 @@ call normalize_vector(b%val(:,i))
     end do
 
 
-    ! we build the matrix ai 
+    ! we build the matrix ai
 
     ai%n1=a%n1
     ai%n2=a%n2
@@ -887,8 +887,8 @@ s=0.0_dbl
 
 
   SUBROUTINE svdcmp(a,w,v)
-    ! given a matrix a(1:m,1:n), this subroutine computes it singular value decomposition a=u*w*v^T. 
-    ! The matrix u(1:m,1:n) replaces a on output. The diagonal matrix v is given as a vector. 
+    ! given a matrix a(1:m,1:n), this subroutine computes it singular value decomposition a=u*w*v^T.
+    ! The matrix u(1:m,1:n) replaces a on output. The diagonal matrix v is given as a vector.
     ! The matrix v has the dimensions (n,n)
 
     use my_types

@@ -20,7 +20,7 @@
 !
 ! * m_solver *
 !
-! Fortran modules to access functionality provided by command line executables 
+! Fortran modules to access functionality provided by command line executables
 ! from Python
 !
 !   This file is part of swmp.
@@ -289,12 +289,12 @@ module rat
 ! https://docs.oracle.com/cd/E19957-01/805-4939/6j4m0vnc2/index.html#:~:text=An%20internal%20file%20is%20a,array%20element%20is%20a%20record.
 ! https://www.scivision.dev/fortran-character-allocatable/
 
-  character(:), allocatable :: char_arrivals    
-  character(:), allocatable :: char_wavefronts   
-  character(:), allocatable :: char_raypaths  
-  character(:), allocatable :: char_frechet_hdr 
-  character(:), allocatable :: char_frechet_mat 
-  character(:), allocatable :: char_frechet_rai 
+  character(:), allocatable :: char_arrivals
+  character(:), allocatable :: char_wavefronts
+  character(:), allocatable :: char_raypaths
+  character(:), allocatable :: char_frechet_hdr
+  character(:), allocatable :: char_frechet_mat
+  character(:), allocatable :: char_frechet_rai
 
 
 contains
@@ -1360,10 +1360,3 @@ contains
 
 
 end module rat
-
-
-
-
-
-
-

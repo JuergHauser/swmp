@@ -994,6 +994,3 @@ d=d1+d2
 
 
 end module m_wavefronts
-
-
-

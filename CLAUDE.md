@@ -16,6 +16,7 @@ pre-commit install               # set up pre-commit hooks
 ```
 
 Manual Fortran build (already done in `build/`):
+
 ```bash
 cd build && cmake .. && make
 ```

@@ -31,7 +31,7 @@ This version includes several modernizations over the original implementation:
 
 ### Installation
 
-#### From source (recommended for development):
+#### From source (recommended for development)
 
 ```bash
 # Requires: Python 3.11+, gfortran, CMake 3.17+
@@ -40,7 +40,7 @@ cd swmp
 pip install -e .
 ```
 
-#### Production installation:
+#### Production installation
 
 ```bash
 pip install pyswmp
@@ -145,17 +145,20 @@ notebooks, with pre-rendered versions in [examples/rendered/](examples/rendered/
 ## Requirements
 
 ### Build Requirements
+
 - Python 3.11 or higher
 - CMake 3.17 or higher
 - Fortran compiler (gfortran recommended)
 
 ### Runtime Dependencies
+
 - numpy >= 1.21
 - scipy >= 1.7
 - matplotlib >= 3.4
 - cartopy >= 0.20
 
 ### Optional Dependencies
+
 - schwimmbad >= 0.3 (for parallel execution)
 - pandas (for DataFrame conversion)
 - pytest >= 7.0 (for development)
@@ -190,7 +193,7 @@ This project is licensed under the GNU General Public License v3.0 or later - se
 
 - **Juerg Hauser** - Original implementation and Python wrappers
   - CSIRO Mineral Resources
-  - Email: juerg.hauser@csiro.au
+  - Email: <juerg.hauser@csiro.au>
 
 ## Acknowledgments
 
@@ -198,4 +201,4 @@ Original methodology developed by J. Hauser, M. Sambridge, and N. Rawlinson.
 
 ## References
 
-Hauser, J., Sambridge, M. and Rawlinson, N. (2008). Multiarrival wavefront tracking and its applications. *Geochemistry, Geophysics, Geosystems*, 9(11), Q11001. https://doi.org/10.1029/2008GC002069
+Hauser, J., Sambridge, M. and Rawlinson, N. (2008). Multiarrival wavefront tracking and its applications. *Geochemistry, Geophysics, Geosystems*, 9(11), Q11001. <https://doi.org/10.1029/2008GC002069>
