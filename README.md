@@ -137,10 +137,11 @@ The [examples/](examples/) directory contains [marimo](https://marimo.io)
 notebooks, with pre-rendered versions in [examples/rendered/](examples/rendered/):
 
 - `01_quickstart.py` - Model setup, forward modelling and plotting
-- `02_great_circle_validation.py` - Accuracy against great circle paths
-- `03_multipathing.py` - Multiple arrivals from velocity anomalies
-- `04_frechet_kernels.py` - Frechet derivatives
-- `05_parallel_execution.py` - Parallel execution over sources
+- `02_wavefront_folding.py` - How a slow anomaly folds a wavefront
+- `04_australia.py` - Multiple arrivals in a velocity model of Australia
+- `05_accuracy.py` - Accuracy against great circle paths
+- `06_sensitivity_kernels.py` - Frechet derivatives
+- `08_parallel.py` - Parallel execution over sources
 
 ## Requirements
 
