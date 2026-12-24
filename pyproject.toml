@@ -1,5 +1,5 @@
 [build-system]
-requires = ["scikit-build-core[rich,pyproject]>=0.5", "numpy>=1.21"]
+requires = ["scikit-build-core>=0.8", "numpy>=1.21"]
 build-backend = "scikit_build_core.build"
 
 [project]
@@ -40,6 +40,7 @@ parallel = [
 dev = [
     "pytest>=7.0",
     "pytest-cov>=3.0",
+    "pandas",
     "black>=24.0",
     "isort>=5.13",
     "ruff>=0.1",
@@ -52,7 +53,7 @@ docs = [
 ]
 
 [tool.scikit-build]
-cmake.minimum-version = "3.15"
+cmake.version = ">=3.15"
 cmake.build-type = "Release"
 
 [tool.pytest.ini_options]
@@ -60,6 +61,10 @@ testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_functions = ["test_*"]
 addopts = "-v --cov=pyswmp --cov-report=term-missing --cov-report=html"
+markers = [
+    "slow: integration tests that run the compiled Fortran library",
+    "integration: end-to-end tests against reference solutions",
+]
 
 [tool.black]
 line-length = 100
