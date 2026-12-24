@@ -28,7 +28,10 @@ class WaveFrontTrackerResult:
         spreading_factors: Spreading factors (if mode=2)
         raypaths: List of raypath dicts with keys: source, receiver, arrival, path
         wavefronts: Dict mapping source_id to list of wavefront segments,
-            each an array of shape (n, 2), in order of increasing time
+            each an array of shape (n, 2), in order of increasing time. A
+            wavefront cut by the model boundary contributes several segments
+        wavefront_times: Dict mapping source_id to an array with the travel time
+            of each wavefront segment
 
     Example:
         >>> result = WaveFrontTrackerResult(
@@ -66,6 +69,7 @@ class WaveFrontTrackerResult:
 
     # Wavefronts (dict by source)
     wavefronts: dict[int, list[npt.NDArray]] = field(default_factory=dict)
+    wavefront_times: dict[int, npt.NDArray[np.float64]] = field(default_factory=dict)
 
     # Jacobian (Frechet matrix) in COO format
     # Row indices correspond 1:1 with arrivals (source_ids, receiver_ids, arrival_numbers)
@@ -104,6 +108,7 @@ class WaveFrontTrackerResult:
 
         # Merge wavefronts
         merged.wavefronts = {**(self.wavefronts or {}), **(other.wavefronts or {})}
+        merged.wavefront_times = {**self.wavefront_times, **other.wavefront_times}
 
         # Merge Jacobians (COO format — offset row indices for stacking)
         has_self_jac = self.jacobian_vals is not None and len(self.jacobian_vals) > 0

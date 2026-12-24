@@ -155,6 +155,8 @@ class LibSWMP:
         # Parameter setters
         lib.set_dt.argtypes = [ctypes.c_float]
         lib.set_dt.restype = None
+        lib.get_dt.argtypes = [ctypes.POINTER(ctypes.c_float)]
+        lib.get_dt.restype = None
 
         lib.set_maxit.argtypes = [ctypes.c_int32]
         lib.set_maxit.restype = None
@@ -512,18 +514,20 @@ class LibSWMP:
 
         return raypaths
 
-    def get_wavefronts(self, source_id):
+    def get_wavefronts(self, source_id, dt=None):
         """Extract wavefront data from memory for given source.
 
         Args:
             source_id: Source ID for which wavefronts were computed
+            dt: Time step of the run. If given, travel times are returned too.
 
         Returns:
             List of wavefront segments in order of increasing time, each an
             ndarray of shape (n, 2). Every n-th wavefront is returned (see
             ``set_wavefront_interval``). A wavefront that has been cut, for
             example by the model boundary, contributes several segments; an
-            uncut wavefront is one closed segment.
+            uncut wavefront is one closed segment. With ``dt``, a tuple of this
+            list and an array with the travel time of each segment.
         """
         n_segments = ctypes.c_int32()
         total_pts = ctypes.c_int32()
@@ -533,7 +537,7 @@ class LibSWMP:
         self.check_error(status)
 
         if n_segments.value == 0:
-            return []
+            return [] if dt is None else ([], np.array([]))
 
         iterations = np.zeros(n_segments.value, dtype=np.int32)
         npts = np.zeros(n_segments.value, dtype=np.int32)
@@ -545,7 +549,8 @@ class LibSWMP:
 
         # Fortran column-major: all x-coordinates first, then all y-coordinates
         points = positions.reshape(2, -1).T
-        return [seg.copy() for seg in np.split(points, np.cumsum(npts)[:-1])]
+        segments = [seg.copy() for seg in np.split(points, np.cumsum(npts)[:-1])]
+        return segments if dt is None else (segments, (iterations - 1) * dt)
 
     # ================================================================
     # Parameter Configuration Methods
@@ -558,6 +563,12 @@ class LibSWMP:
             dt: Time step size
         """
         self._lib.set_dt(ctypes.c_float(dt))
+
+    def get_dt(self):
+        """Get ODE solver time step."""
+        dt = ctypes.c_float()
+        self._lib.get_dt(ctypes.byref(dt))
+        return dt.value
 
     def set_max_iterations(self, maxit):
         """Set maximum number of iterations.

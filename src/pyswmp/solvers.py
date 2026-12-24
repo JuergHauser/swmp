@@ -59,9 +59,10 @@ def _run_source(
         result.raypaths = lib.get_raypaths(source_id)
 
     if extract_wavefronts:
-        wavefronts = lib.get_wavefronts(source_id)
+        wavefronts, times = lib.get_wavefronts(source_id, dt=lib.get_dt())
         if wavefronts:
             result.wavefronts[source_id] = wavefronts
+            result.wavefront_times[source_id] = times
 
     if extract_frechet:
         jacobian = lib.get_jacobian()

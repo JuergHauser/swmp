@@ -224,9 +224,10 @@ def test_wavefront_extraction():
         max_iterations=200,
     )
     wavefronts = result.wavefronts[1]
-    assert len(wavefronts) == 5
-    for k, wavefront in enumerate(wavefronts, start=1):
-        time = (40 * k - 1) * 5.0
+    times = result.wavefront_times[1]
+    np.testing.assert_allclose(times, [(40 * k - 1) * 5.0 for k in range(1, 6)])
+    assert len(wavefronts) == len(times)
+    for time, wavefront in zip(times, wavefronts, strict=True):
         distances = [great_circle(source, p) for p in wavefront]
         np.testing.assert_allclose(distances, 4.0 * time, rtol=1e-2)
         np.testing.assert_array_equal(wavefront[0], wavefront[-1])
@@ -243,7 +244,8 @@ def test_wavefronts_are_split_at_the_model_boundary():
     wavefronts = result.wavefronts[1]
     # the first wavefront is complete, the later ones have left the model in places
     np.testing.assert_array_equal(wavefronts[0][0], wavefronts[0][-1])
-    assert len(wavefronts) > 1
+    times = result.wavefront_times[1]
+    assert len(wavefronts) == len(times) > len(np.unique(times))
     assert all(np.any(w[0] != w[-1]) for w in wavefronts[1:])
     # no segment may jump across the model
     assert max(np.abs(np.diff(w, axis=0)).max() for w in wavefronts) < 3.0
