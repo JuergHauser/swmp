@@ -52,7 +52,7 @@ contains
 
   subroutine receiver_processing(recs,wafc,conf)
     ! computing the exact arrival time. The recorded squard distanc eto the closest
-    ! point on thw wavefrotn is used to trigge the more advanced implementation which 
+    ! point on thw wavefrotn is used to trigge the more advanced implementation which
     ! should recognize the passige of the wavefornt segmetns in the same time step.
     ! the code
 
@@ -80,7 +80,7 @@ contains
     logical :: bol1,bol2
   !  real(kind=dbl):: a,b,c
     real(kind=dbl):: x(4),y(4),z(4),xr,yr,xc1,yc1,xc2,yc2,zc1,zc2,d0,d1,d2,d3,d4,d5
-    real(kind=dbl):: s(4),sc1,sc2
+    real(kind=dbl):: s(4),sc1,sc2,frac,f1,f2
     real(kind=dbl) :: artime(recs%mar+3),arazi(recs%mar+3),arspf(recs%mar+3)
     integer :: arpid(recs%mar+3),arind(recs%mar+3),ind
 
@@ -93,19 +93,22 @@ contains
    if (recs%stat(i)==1) then
       !write(*,*) recs%pos(i,:)
 
+       arspf=0.0_dbl
        artime=conf%wt%maxit*4*conf%wt%dt  ! initialise arrival time vector
-       k1_=-1  
+       k1_=-1
 
-       j=2   ! We do not use the wavefront at the source because nobody healthy 
+       j=2   ! We do not use the wavefront at the source because nobody healthy
        ! in his mind puts a receiver on top of a source - except es
 
 
-       ! there is not much point in using wavefronts which consists of less 
+       ! there is not much point in using wavefronts which consists of less
        ! than 10 nodes  for searching an arrival along them...
 
        do while(j<conf%wt%maxit.and.wafc%waf(j)%n_nod>10)
 
-          ! we are searching for the recevier only in front of the wavefront and 
+          if (wafc%waf(j+1)%n_nod==0) exit   ! the strip was not evolved any further
+
+          ! we are searching for the recevier only in front of the wavefront and
           ! not behind the wavefront as this search is done in the previous step.
 
           k1=wafc%waf(j)%headpid
@@ -117,7 +120,7 @@ contains
 
           artime=conf%wt%maxit*2*conf%wt%dt
           ! set the index of the previously used right ray to a non exsistent ray
-          k1_=-1   
+          k1_=-1
 
           do while (m<=wafc%waf(j)%n_nod)
 
@@ -132,7 +135,7 @@ contains
              ! We will now perform diferent checks if we really can
              ! construct a polygon
 
-             ! polygon construction not possible, there is no connection 
+             ! polygon construction not possible, there is no connection
              ! between k1 and k2
              if (wafc%waf(j)%con(wafc%waf(j)%index%ind(h1,2),2)==0) then
                 pol=0
@@ -140,9 +143,9 @@ contains
 
              ! making sure that a polygon can be constructed using the current
              ! ray segments. Whcih means k1 and ks have to presented also at time i+1
-             ! otherwise we take the left respecteviely right neighbour of k1 
-             ! respectively k2 if we can take the neighbours due to a lack of 
-             ! connectivity the plygon construction is not possible and hence 
+             ! otherwise we take the left respecteviely right neighbour of k1
+             ! respectively k2 if we can take the neighbours due to a lack of
+             ! connectivity the plygon construction is not possible and hence
              ! pol=0 and the process is stopped
 
              bol1=is_in_list_index(wafc%waf(j)%index,k1)
@@ -152,7 +155,7 @@ contains
                 if (wafc%waf(j)%con(wafc%waf(j)%index%ind(h1,2),1)==1) then
                    k1=wafc%waf(j)%neig(wafc%waf(j)%index%ind(h1,2),1)
                    call locate_in_list_index(wafc%waf(j)%index,k1,h1)
-                else 
+                else
                    pol=0
                    exit
                 end if
@@ -168,7 +171,7 @@ contains
                    k2=wafc%waf(j)%neig(wafc%waf(j)%index%ind(h2,2),2)
                    call locate_in_list_index(wafc%waf(j)%index,k2,h2)
                    mm=mm+1
-                else 
+                else
                    pol=0
                    exit
                 end if
@@ -182,7 +185,7 @@ contains
                 m=m+mm
              end if
 
-             ! k1 is the same as the previous k1 hence the construction of a 
+             ! k1 is the same as the previous k1 hence the construction of a
              ! polygon was impossible
              if (k1==k1_) then
                 pol=0
@@ -242,6 +245,8 @@ contains
 
 
 
+                   if (ind>=size(artime)) exit
+
                    call closest_point_on_line(xr,yr,x(1),y(1),x(2),y(2),xc1,yc1)
                    call closest_point_on_line(xr,yr,x(3),y(3),x(4),y(4),xc2,yc2)
 
@@ -251,7 +256,9 @@ contains
 
                    ind=ind+1
 
-                   artime(ind)=(j-1)*conf%wt%dt+(conf%wt%dt/d0*d1)
+                   frac=0.0_dbl
+                   if (d0>0.0_dbl) frac=d1/d0
+                   artime(ind)=(j-1)*conf%wt%dt+conf%wt%dt*frac
 
                    arind(ind)=j
 
@@ -283,16 +290,23 @@ contains
                    d4=great_circle_distance(x(3),x(4),y(3),y(4))
                    d5=great_circle_distance(x(3),xc2,y(3),yc2)
 
-                   zc1=z(1)+(z(2)-z(1))*d3/d2     
-                   zc2=z(3)+(z(4)-z(3))*d5/d4
+                   ! relative position along the two wavefront segments
+                   f1=0.0_dbl; f2=0.0_dbl
+                   if (d2>0.0_dbl) f1=d3/d2
+                   if (d4>0.0_dbl) f2=d5/d4
+
+                   ! the angle jumps by 2 pi between head and tail of the strip
+                   do n=2,4
+                      z(n)=z(n)-2.0_dbl*pi*nint((z(n)-z(1))/(2.0_dbl*pi))
+                   end do
+
+                   zc1=z(1)+(z(2)-z(1))*f1
+                   zc2=z(3)+(z(4)-z(3))*f2
 
 
-                   arazi(ind)=(zc1+(zc2-zc1)*d1/d0)*radian
-                   if (arazi(ind)>0.0) then
-arazi(ind)=abs(180-arazi(ind)) 
-else
-arazi(ind)=abs(-180-arazi(ind))
-end if
+                   ! propagation direction in degrees clockwise from north, [0,360)
+                   arazi(ind)=modulo(180.0_dbl-(zc1+(zc2-zc1)*frac)*radian,360.0_dbl)
+
                    if (conf%wt%mode==2) then
 
 
@@ -309,13 +323,13 @@ end if
                       s(3)=wafc%waf(j+1)%spf(wafc%waf(j+1)%index%ind(h2,2))
                       s(4)=wafc%waf(j+1)%spf(wafc%waf(j+1)%index%ind(h1,2))
 
-                      sc1=s(1)+(s(2)-s(1))*d3/d2     
-                      sc2=s(3)+(s(4)-s(3))*d5/d4
+                      sc1=s(1)+(s(2)-s(1))*f1
+                      sc2=s(3)+(s(4)-s(3))*f2
 
 
 
-                      arspf(ind)=sc1+(sc2-sc1)*d1/d0
-                     
+                      arspf(ind)=sc1+(sc2-sc1)*frac
+
 !write(*,*) (arspf(ind))
 
                    end if
@@ -341,7 +355,7 @@ end if
              if (recs%nar(i)>=recs%mar) then
                 exit
              end if
-             recs%nar(i)=recs%nar(i)+1                      
+             recs%nar(i)=recs%nar(i)+1
              n=minloc(artime(1:ind),1)
              recs%ariv(i,recs%nar(i))%time=artime(n)
              recs%ariv(i,recs%nar(i))%iter=arind(n)
@@ -461,7 +475,7 @@ end if ! recs%stat(i)==1
 
 
     ! the back tracking is done in normal space
-    ! compute the distance from the receiver to the rays 
+    ! compute the distance from the receiver to the rays
     ! the two closest rays are the neighbours
 
     d1=sqrt((xr-x1)**2+(yr-y1)**2)
@@ -479,10 +493,10 @@ end if ! recs%stat(i)==1
        d1=d2a
        ray2=ray1
        ray1=ray2a
-    else ! d2a>=d2b 
+    else ! d2a>=d2b
        ray2=ray2b
        x2=x2b;y2=y2b;z2=z2b
-       d2=d2b  
+       d2=d2b
     end if
 
     call locate_in_list_index(wafc%waf(arind)%index,ray2,h2)
@@ -521,7 +535,7 @@ end if ! recs%stat(i)==1
        ray2=wafc%waf(arind)%neig(wafc%waf(arind)%index%ind(h2,2),2)
 
        x2=wafc%waf(arind)%pos(h2,1)
-       y2=wafc%waf(arind)%pos(h2,2)  
+       y2=wafc%waf(arind)%pos(h2,2)
 
        d1=sqrt((xr-x1)**2+(yr-y1)**2)
        d2=sqrt((xr-x2)**2+(yr-y2)**2)
@@ -534,9 +548,10 @@ end if ! recs%stat(i)==1
     end do
 
     ! store the start point which is the receiver
-    ! set the index for the arrival times to the first iteration in the time 
+    ! set the index for the arrival times to the first iteration in the time
     ! direction to the source.
 
+    xx(arind+1)=xr;yy(arind+1)=yr
     if (artime<=(arind-1)*conf%wt%dt) then
        arind=arind-1
     else
@@ -616,7 +631,7 @@ end if ! recs%stat(i)==1
              dr=d1/(d1+d2)
 
 
-          else if (.not.(bol1).and..not.(bol2)) then 
+          else if (.not.(bol1).and..not.(bol2)) then
 
              call locate_in_list_index(wafc%waf(i+1)%index,ray1,h1)
              call locate_in_list_index(wafc%waf(i+1)%index,ray2,h2)
@@ -669,7 +684,7 @@ end if ! recs%stat(i)==1
        end do
 
 
-       ! we need to test if thier is a new ray appearing it is iunlikely as we are 
+       ! we need to test if thier is a new ray appearing it is iunlikely as we are
        ! walking form the receiver to the source however you never know
 
 
@@ -677,9 +692,9 @@ end if ! recs%stat(i)==1
 
 
           ! There is a ray appearing between ray1 and ray2
-          ! we need to determine whether or not it is left or right of the current 
+          ! we need to determine whether or not it is left or right of the current
           ! ray point based on  ray1 and ray2. It is assumed that ray1,  ray2 and ray3
-          ! lie on a line. This is nor entirely correct, however a good assumption 
+          ! lie on a line. This is nor entirely correct, however a good assumption
 
 
           x1=wafc%waf(i)%pos(wafc%waf(i)%index%ind(h1,2),1)
@@ -696,7 +711,7 @@ end if ! recs%stat(i)==1
           call locate_in_list_index(wafc%waf(i)%index,ray3,h3)
 
           x3=wafc%waf(i)%pos(wafc%waf(i)%index%ind(h3,2),1)
-          y3=wafc%waf(i)%pos(wafc%waf(i)%index%ind(h3,2),2)   
+          y3=wafc%waf(i)%pos(wafc%waf(i)%index%ind(h3,2),2)
 
 
           d1=sqrt((x-x1)**2+(y-y1)**2)
@@ -749,7 +764,7 @@ end if ! recs%stat(i)==1
 
   subroutine ray_interp(pid,artime,arind,wafc,conf,xx,yy,zz)
 
-    ! This subroutine linear interpolates the position of point of the bicharacteristic 
+    ! This subroutine linear interpolates the position of point of the bicharacteristic
     ! strip for at itme betwwen tow discret tiem steps.
 
     use my_types
@@ -768,7 +783,7 @@ end if ! recs%stat(i)==1
     real(kind=dbl)::t1,t2
     integer :: h1,h2
 
-    ! determine if the interpolated arrival time is before or after discrete 
+    ! determine if the interpolated arrival time is before or after discrete
     ! time step arrival time
 
     if (artime<=(arind-1)*conf%wt%dt) then
@@ -788,7 +803,7 @@ end if ! recs%stat(i)==1
        z2=wafc%waf(arind)%pos(wafc%waf(arind)%index%ind(h2,2),3)
        t2=(arind-1)*conf%wt%dt
 
-    else 
+    else
 
        call locate_in_list_index(wafc%waf(arind)%index,pid,h1)
        call locate_in_list_index(wafc%waf(arind+1)%index,pid,h2)
@@ -837,8 +852,8 @@ end if ! recs%stat(i)==1
                maxval(recs%ariv(i,j)%path%pos(1:recs%ariv(i,j)%path%n,1))>=conf%xmax).or.&
                (minval(recs%ariv(i,j)%path%pos(1:recs%ariv(i,j)%path%n,2))<= conf%ymin .or.&
                maxval(recs%ariv(i,j)%path%pos(1:recs%ariv(i,j)%path%n,2))>=conf%ymax)) then
-             recs%ariv(i,j)%paic=-1 
-          else 
+             recs%ariv(i,j)%paic=-1
+          else
              recs%ariv(i,j)%paic=1
              conf%tonar(j)=conf%tonar(j)+1
           end if
@@ -972,7 +987,7 @@ end if ! recs%stat(i)==1
 !pause
     do k=2,path%n
        call calc_frechet_pathseg(path%pos(k-1,1),&
-            path%pos(k-1,2),path%pos(k,1),path%pos(k,2),vmod,frero)    
+            path%pos(k-1,2),path%pos(k,1),path%pos(k,2),vmod,frero)
     end do
 
 !write(*,*) frero%nze
@@ -1005,11 +1020,11 @@ end if ! recs%stat(i)==1
     real(kind=dbl):: ra,rb,dl
     ! determine for the point pair through which cell the connection is going
 
-    ! localize the cell for x1 y1 
+    ! localize the cell for x1 y1
     p1=int((x1-vmod%x0)/vmod%dx)+1+vmod%cn
     q1=int((y1-vmod%y0)/vmod%dy)+1+vmod%cn
 
-    ! localize the cell for x2 y2 
+    ! localize the cell for x2 y2
     p2=int((x2-vmod%x0)/vmod%dx)+1+vmod%cn
     q2=int((y2-vmod%y0)/vmod%dy)+1+vmod%cn
 
@@ -1049,13 +1064,14 @@ end if ! recs%stat(i)==1
     if(p1/=p2.and.q1/=q2) then
        ! we have three ray segments
        ! we need to determine if we are first changiing cells in the x direction or y direction
-       xa=(max(q1,q2)-1)*vmod%dy+vmod%y0-x1
-       ya=(max(q1,q2)-1)*vmod%dy+vmod%y0-y1
+       ! relative position along the segment of the crossings with the cell boundaries
+       ra=((max(p1,p2)-1-vmod%cn)*vmod%dx+vmod%x0-x1)/(x2-x1)
+       rb=((max(q1,q2)-1-vmod%cn)*vmod%dy+vmod%y0-y1)/(y2-y1)
 
-       if (xa>=ya) then
+       if (rb<=ra) then
           ! we are changing first in the y direction
           ya=(max(q1,q2)-1-vmod%cn)*vmod%dy+vmod%y0
-          xa=linear_interp_1d(y1,x1,y2,x2,yb)
+          xa=linear_interp_1d(y1,x1,y2,x2,ya)
           xb=(max(p1,p2)-1-vmod%cn)*vmod%dx+vmod%x0
           yb=linear_interp_1d(x1,y1,x2,y2,xb)
           ras(1,:)=(/x1,y1,xa,ya/)
@@ -1121,7 +1137,7 @@ end if ! recs%stat(i)==1
              jj=pq(k,2)-2+j
              ra=as(i)*at(j)/va**2
              rb=bs(i)*bt(j)/vb**2
-           
+
              if (ii<=vmod%nx+2*vmod%cn.and.jj<=vmod%ny+2*vmod%cn.and.ii>=1.and.jj>=1) then
 
   call velnod2id(ii,jj,vmod,nodid)
@@ -1220,6 +1236,3 @@ end if ! recs%stat(i)==1
   end subroutine compute_frechet_to_crs
 
 end module m_arrivals
-
-
-

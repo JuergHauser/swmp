@@ -1,3 +1,5 @@
 """Version information for pyswmp."""
 
-__version__ = "0.2.0"
+from importlib.metadata import version
+
+__version__ = version("pyswmp")

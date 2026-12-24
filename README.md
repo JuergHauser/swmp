@@ -1,7 +1,7 @@
 # Surface Wave Multipathing (SWMP)
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE.txt)
-[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 
 A Python-wrapped Fortran library for surface wave multipathing ray tracing, based on the methodology published in Hauser et al. (2008).
 
@@ -31,16 +31,16 @@ This version includes several modernizations over the original implementation:
 
 ### Installation
 
-#### From source (recommended for development):
+#### From source (recommended for development)
 
 ```bash
-# Requires: Python 3.9+, gfortran, CMake 3.15+
-git clone https://github.com/yourusername/swmp.git
+# Requires: Python 3.11+, gfortran, CMake 3.17+
+git clone https://github.com/JuergHauser/swmp.git
 cd swmp
 pip install -e .
 ```
 
-#### Production installation:
+#### Production installation
 
 ```bash
 pip install pyswmp
@@ -72,7 +72,7 @@ receivers = pyswmp.Receivers(
 
 # Configure ray tracing options
 options = pyswmp.TrackerOptions(
-    coordinate_system=2,  # Spherical coordinates
+    coordinate_system=2,  # Spherical coordinates (1 = Cartesian, positions in km)
     max_arrivals=10       # Maximum arrivals per receiver
 )
 
@@ -118,47 +118,55 @@ with MPIPool() as pool:
     result = tracker.forward(pool=pool)
 ```
 
+### Conventions
+
+- Azimuths are the propagation direction at the receiver, in degrees clockwise
+  from north, in [0, 360).
+- `extract_wavefronts=True` returns every `wavefront_interval`-th wavefront in
+  `result.wavefronts[source_id]`, as a list of `(n, 2)` arrays.
+- In spherical coordinates wavefronts are not followed within 1 degree of the
+  poles, nor across the edges of the model (including the date line).
+
 ## Documentation
 
-- **[API Guide](PROGRAMMATIC_API.md)** - Complete programmatic API reference
-- **[File-Free API Status](FILE_FREE_API_STATUS.md)** - Implementation status and migration guide
-- **[Examples](examples/)** - Working examples and Jupyter notebooks
-  - `basic_usage.py` - Simple wavefront tracking
-  - `file_free_example.py` - In-memory operation
-  - `parallel_forward.py` - Parallel execution
-  - `programmatic_example.py` - Complete workflow
-- **[Scientific Paper](doc/Hauser_et_al._2008.pdf)** - Original methodology
+API documentation is in [docs/](docs/index.html).
 
 ## Examples
 
-The `examples/` directory contains several demonstrations:
+The [examples/](examples/) directory contains [marimo](https://marimo.io)
+notebooks, with pre-rendered versions in [examples/rendered/](examples/rendered/):
 
-- **ausvel/** - Real-world surface wave propagation across Australia
-- **greatcircle/** - Analytical validation with great circle paths
-
-See [examples/README.md](examples/README.md) for detailed descriptions.
+- `01_quickstart.py` - Model setup, forward modelling and plotting
+- `02_great_circle_validation.py` - Accuracy against great circle paths
+- `03_multipathing.py` - Multiple arrivals from velocity anomalies
+- `04_frechet_kernels.py` - Frechet derivatives
+- `05_parallel_execution.py` - Parallel execution over sources
 
 ## Requirements
 
 ### Build Requirements
-- Python 3.9 or higher
-- CMake 3.15 or higher
+
+- Python 3.11 or higher
+- CMake 3.17 or higher
 - Fortran compiler (gfortran recommended)
 
 ### Runtime Dependencies
+
 - numpy >= 1.21
 - scipy >= 1.7
 - matplotlib >= 3.4
 - cartopy >= 0.20
 
 ### Optional Dependencies
+
 - schwimmbad >= 0.3 (for parallel execution)
 - pandas (for DataFrame conversion)
 - pytest >= 7.0 (for development)
 
 ## Contributing
 
-Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+Contributions are welcome! Install the development tools with `pip install -e ".[dev]"`
+and run `pre-commit install` before opening a pull request.
 
 ## Citation
 
@@ -185,7 +193,7 @@ This project is licensed under the GNU General Public License v3.0 or later - se
 
 - **Juerg Hauser** - Original implementation and Python wrappers
   - CSIRO Mineral Resources
-  - Email: juerg.hauser@csiro.au
+  - Email: <juerg.hauser@csiro.au>
 
 ## Acknowledgments
 
@@ -193,4 +201,4 @@ Original methodology developed by J. Hauser, M. Sambridge, and N. Rawlinson.
 
 ## References
 
-Hauser, J., Sambridge, M. and Rawlinson, N. (2008). Multiarrival wavefront tracking and its applications. *Geochemistry, Geophysics, Geosystems*, 9(11), Q11001. https://doi.org/10.1029/2008GC002069
+Hauser, J., Sambridge, M. and Rawlinson, N. (2008). Multiarrival wavefront tracking and its applications. *Geochemistry, Geophysics, Geosystems*, 9(11), Q11001. <https://doi.org/10.1029/2008GC002069>

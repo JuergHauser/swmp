@@ -7,6 +7,7 @@ app = marimo.App()
 @app.cell
 def _():
     import marimo as mo
+
     return (mo,)
 
 
@@ -33,9 +34,11 @@ def _(mo):
 
 @app.cell
 def _():
-    import numpy as np
     import matplotlib.pyplot as plt
+    import numpy as np
+
     import pyswmp
+
     return np, plt, pyswmp
 
 
@@ -50,27 +53,34 @@ def _(mo):
 @app.cell
 def _(np, pyswmp):
     model = pyswmp.create_constant_velocity_model(
-        nx=50, ny=40,
-        x0=110.0, y0=-45.0,
-        dx=1.0, dy=1.0,
+        nx=50,
+        ny=40,
+        x0=110.0,
+        y0=-45.0,
+        dx=1.0,
+        dy=1.0,
         velocity=3.5,
     )
 
     sources = pyswmp.Sources(
-        positions=np.array([
-            [135.0, -25.0],
-            [125.0, -35.0],
-        ]),
+        positions=np.array(
+            [
+                [135.0, -25.0],
+                [125.0, -35.0],
+            ]
+        ),
         source_type=1,
     )
 
     receivers = pyswmp.Receivers(
-        positions=np.array([
-            [120.0, -30.0],
-            [130.0, -40.0],
-            [145.0, -20.0],
-            [150.0, -35.0],
-        ]),
+        positions=np.array(
+            [
+                [120.0, -30.0],
+                [130.0, -40.0],
+                [145.0, -20.0],
+                [150.0, -35.0],
+            ]
+        ),
     )
 
     print(model)
@@ -194,13 +204,22 @@ def _(J, model, np, plt, result):
 
         # Reshape to full Fortran grid (including cushion), then trim
         _kernel_full = _row.reshape((_full_nx, _full_ny))
-        _kernel = _kernel_full[_cn:_cn + model.nx, _cn:_cn + model.ny]
+        _kernel = _kernel_full[_cn : _cn + model.nx, _cn : _cn + model.ny]
 
-        _extent = [model.x0, model.x0 + model.dx * (model.nx - 1),
-                   model.y0, model.y0 + model.dy * (model.ny - 1)]
+        _extent = [
+            model.x0,
+            model.x0 + model.dx * (model.nx - 1),
+            model.y0,
+            model.y0 + model.dy * (model.ny - 1),
+        ]
         _im = _ax.imshow(
-            _kernel.T, origin="lower", extent=_extent, aspect="auto",
-            cmap="RdBu_r", vmin=-np.abs(_kernel).max(), vmax=np.abs(_kernel).max(),
+            _kernel.T,
+            origin="lower",
+            extent=_extent,
+            aspect="auto",
+            cmap="RdBu_r",
+            vmin=-np.abs(_kernel).max(),
+            vmax=np.abs(_kernel).max(),
         )
         plt.colorbar(_im, ax=_ax, shrink=0.8)
 
@@ -237,12 +256,24 @@ def _(J, model, np, plt, result):
     _full_nx = model.nx + 2 * _cn
     _full_ny = model.ny + 2 * _cn
     _row = J.getrow(0).toarray().ravel()
-    _kernel = _row.reshape((_full_nx, _full_ny))[_cn:_cn + model.nx, _cn:_cn + model.ny]
-    _extent = [model.x0, model.x0 + model.dx * (model.nx - 1),
-               model.y0, model.y0 + model.dy * (model.ny - 1)]
+    _kernel = _row.reshape((_full_nx, _full_ny))[_cn : _cn + model.nx, _cn : _cn + model.ny]
+    _extent = [
+        model.x0,
+        model.x0 + model.dx * (model.nx - 1),
+        model.y0,
+        model.y0 + model.dy * (model.ny - 1),
+    ]
     _vmax = np.abs(_kernel).max()
-    _im = _ax.imshow(_kernel.T, origin="lower", extent=_extent, aspect="auto",
-                     cmap="RdBu_r", vmin=-_vmax, vmax=_vmax, alpha=0.8)
+    _im = _ax.imshow(
+        _kernel.T,
+        origin="lower",
+        extent=_extent,
+        aspect="auto",
+        cmap="RdBu_r",
+        vmin=-_vmax,
+        vmax=_vmax,
+        alpha=0.8,
+    )
     plt.colorbar(_im, ax=_ax, label="dT/dV sensitivity")
 
     # Overlay ray path
@@ -252,8 +283,11 @@ def _(J, model, np, plt, result):
         _ax.plot(_path[0, 0], _path[0, 1], "r*", ms=15, zorder=5, label="Source")
         _ax.plot(_path[-1, 0], _path[-1, 1], "bv", ms=10, zorder=5, label="Receiver")
 
-    _ax.set(xlabel="Longitude", ylabel="Latitude",
-            title=f"Frechet kernel + ray path (arrival 0, t={result.travel_times[0]:.1f}s)")
+    _ax.set(
+        xlabel="Longitude",
+        ylabel="Latitude",
+        title=f"Frechet kernel + ray path (arrival 0, t={result.travel_times[0]:.1f}s)",
+    )
     _ax.legend()
     _ax.grid(True, alpha=0.2)
     plt.tight_layout()

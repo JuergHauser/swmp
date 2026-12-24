@@ -63,52 +63,26 @@ contains
 
     call cubic_bspline_interp_val_1der(vmod,x(1),x(2),c,cx,cy)
 
-    ! dxdt(1)=c*dcos(x(3))
-    ! dxdt(2)=c*dsin(x(3))
-    ! dxdt(3)=cx*dsin(x(3))-cy*dcos(x(3))
-    
-    ! colatitude
-    ! write(*,*) c,cx,cy
+    ! The ray angle x(3) is measured from south (0) towards east (+pi/2) everywhere,
+    ! so that it stays continuous when a ray crosses the equator.
 
-cx=cx*radian
-cy=cy*radian
+    if (coordsys==1) then
+       dxdt(1)=c*sin(x(3))
+       dxdt(2)=-c*cos(x(3))
+       dxdt(3)=-(sin(x(3))*cy+cos(x(3))*cx)
+       return
+    end if
 
-! we are using colatitude
-if (x(2)>0.0) then
-   cy=-cy
-end if
+    cx=cx*radian
+    cy=cy*radian
 
+    ! angular distance from the south pole
+    colat=(90.0_dbl+x(2))/radian
 
-    ! cx=0.0_dbl
-    ! cy=0.0_dbl
-    ! colat=sign((90-abs(x(2)))/radian,x(2))
-    colat=(90.0_dbl-abs(x(2)))/radian
- 
-    !colat=pi/2.0-x(2)/radian      
-        
-  !  dxdt(1)=radian*c/(rearth*sin(colat))*sin(x(3))
-  !  dxdt(2)=radian*c/rearth*cos(x(3))
-  !  dxdt(3)=sin(x(3))/rearth*cy-cos(x(3))/(rearth*sin(colat))*cx - c/rearth*sin(x(3))*1.0_dbl/tan(colat)
-    
+    dxdt(1)=c*sin(x(3))/(rearth*sin(colat))*radian
+    dxdt(2)=-c*cos(x(3))/rearth*radian
+    dxdt(3)=-1.0/rearth*(sin(x(3))*cy+cos(x(3))/sin(colat)*cx)+c/rearth*sin(x(3))/tan(colat)
 
-dxdt(1)=c*sin(x(3))/(rearth*sin(colat))*radian
-dxdt(2)=-c*cos(x(3))/rearth*radian
-dxdt(3)=-1.0/rearth*(sin(x(3))*cy+cos(x(3))/sin(colat)*cx)+c/rearth*sin(x(3))/tan(colat)
-
-
-
-! we are using colatitude
-if (x(2)>0.0) then
-   dxdt(2)=-dxdt(2)
-end if
-
-
-
-
-
-
-  !  write(*,*) dxdt(3)
-    
   end subroutine derivs_k
   !--------------------------------------------------------------------------------!
 
@@ -132,11 +106,11 @@ end if
 
   end subroutine rk1_k
   !---------------------------------------------------------------------------------!
-  subroutine rk4_k(x,xout,h,vmod)	
+  subroutine rk4_k(x,xout,h,vmod)
     ! given values for n variables Y and their derivatives dydx known at x, use the forth
     ! order Rugne Kutta method to advance the solution of an interval h and return the
-    ! incremented variables as xout. The user supplies the subroutine derivs(x,ydxdy) 
-    ! which returns deivatives dydx at X.	
+    ! incremented variables as xout. The user supplies the subroutine derivs(x,ydxdy)
+    ! which returns deivatives dydx at X.
 
     use my_types
     implicit none
@@ -155,7 +129,7 @@ end if
     call derivs_k(x,dxdt,vmod) ! first step
     xt=x+hh*dxdt
     call derivs_k(xt,dxt,vmod)  ! second step
-    xt=x+hh*dxt              
+    xt=x+hh*dxt
     call derivs_k(xt,dxm,vmod)  ! third step
     xt=x+h*dxm
     dxm=dxt+dxm
@@ -169,7 +143,7 @@ end if
     ! Given values for x(n) and the subroutine derivs which provides dxdt(n), us the!
     ! fifth order Cash-Karp Runge Kutta Method do advance the solution over an interval
     ! h and returns the incremented varaibles a xout. An estimation of the locla truncation
-    ! error in xout is also provided using the embedded fourth order method. 
+    ! error in xout is also provided using the embedded fourth order method.
     use my_types
     implicit none
     ! subroutien arguments
@@ -211,7 +185,7 @@ end if
   subroutine rkqs5_k(x,xout,eps,xscal,htry,hdid,hnext,vmod)
     ! fifth order Runge Kutta step with monitoring of local truncation error to ensure
     ! accuracy and adjust step size. Input are the dpendent varaibel vaector x(n) and the
-    ! the derivatives dxdt(n) provided by the user derived function derivs. The to be 
+    ! the derivatives dxdt(n) provided by the user derived function derivs. The to be
     ! attempted stepsize is htry, the required accuracy eps, and the vector yscal(n)
     ! against  which the error is scaled. xout is the output and hdid is the stepsize
     ! that was actually accomplished, and hnext is the estimated next stepsize.
@@ -219,13 +193,13 @@ end if
     use my_types
 
     implicit none
-    ! subroutine arguments    
-    type(scalar_field_2d),intent(in):: vmod   
+    ! subroutine arguments
+    type(scalar_field_2d),intent(in):: vmod
     real(kind=dbl),intent(in) ::x(3),xscal(3),htry,eps
     real(kind=dbl),intent(out):: xout(3),hdid,hnext
 
     ! local variables
-    real(kind=dbl),parameter::safety=0.9_dbl,pgrow=-0.2_dbl,pshrink=-0.25_dbl,errcon=1.89e-4_dbl 
+    real(kind=dbl),parameter::safety=0.9_dbl,pgrow=-0.2_dbl,pshrink=-0.25_dbl,errcon=1.89e-4_dbl
     real(kind=dbl)::htemp,h,xtemp(3),xerr(3),errmax
 
     h=htry
@@ -249,9 +223,9 @@ end if
   !------------------------------------------------------------------------------------!
 
   subroutine odeint_k(xin,xout,dt,eps,hmin,vmod)
-    ! Runge kutta drive with adaptive stepsize control. Integrate the n starting values xstart 
+    ! Runge kutta drive with adaptive stepsize control. Integrate the n starting values xstart
     ! over distance dt with accuracy eps. h1 is the guessed first step size and hmin is the
-    ! minimum allowed stepsize(can be zero). The output is provided in the varaible xout. 
+    ! minimum allowed stepsize(can be zero). The output is provided in the varaible xout.
     use my_types
     implicit none
 
@@ -264,26 +238,25 @@ end if
     !local variables
     real(kind=dbl):: x(3),dxdt(3),xscal(3),t,h,hdid,hnext,t1,t2
     integer:: nstp
-    integer,parameter:: maxstp=10,tiny=1.0e-30_dbl
+    integer,parameter:: maxstp=1000
+    real(kind=dbl),parameter:: floor_scale=1.0e-3_dbl
 
     x=xin
     h=dt
-    t1=0_dbl
+    t=0.0_dbl
+    t1=0.0_dbl
     t2=dt
     do nstp=1,maxstp
        call derivs_k(x,dxdt,vmod)
-       xscal=abs(x)+abs(h*dxdt)+tiny
+       xscal=max(abs(x)+abs(h*dxdt),floor_scale)
        if ((t+h-t2)*(t+h-t1)>0.0) h=t2-t        ! if step size can overshoot decrease
-       call rkqs5_k(x,xout,eps,xscal,h,hdid,hnext,vmod) 
+       call rkqs5_k(x,xout,eps,xscal,h,hdid,hnext,vmod)
        t=t+hdid;x=xout ! updating time and position
        if ((t-t2)*(t2-t1) >= 0.0) then
           xout=x
           return !normal exit
        end if
-       if (abs(hnext) < hmin) then
-          write(*,*)('stepsize smaller than minimum in odeint'),hnext
-       end if
-       h=hnext
+       h=max(hnext,hmin)
     end do
     write(*,*) 'too many steps in odeint'
 
@@ -294,6 +267,3 @@ end if
 
 
 end module m_solver
-
-
-

@@ -37,6 +37,7 @@ module m_error
   integer, parameter :: SWMP_ERROR_FILE = -1
   integer, parameter :: SWMP_ERROR_MEMORY = -2
   integer, parameter :: SWMP_ERROR_INVALID_PARAM = -3
+  integer, parameter :: SWMP_ERROR_NUMERICAL = -4
 
 contains
 

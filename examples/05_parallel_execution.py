@@ -7,6 +7,7 @@ app = marimo.App()
 @app.cell
 def _():
     import marimo as mo
+
     return (mo,)
 
 
@@ -33,7 +34,9 @@ def _():
     from concurrent.futures import ProcessPoolExecutor
 
     import numpy as np
+
     import pyswmp
+
     return ProcessPoolExecutor, np, pyswmp, time
 
 
@@ -51,32 +54,35 @@ def _(mo):
 @app.cell
 def _(np, pyswmp):
     model = pyswmp.create_constant_velocity_model(
-        nx=100, ny=80,
-        x0=110.0, y0=-45.0,
-        dx=0.5, dy=0.5,
+        nx=100,
+        ny=80,
+        x0=110.0,
+        y0=-45.0,
+        dx=0.5,
+        dy=0.5,
         velocity=3.5,
     )
 
     sources = pyswmp.Sources(
-        positions=np.array([
-            [120.0, -30.0],
-            [125.0, -25.0],
-            [130.0, -35.0],
-            [135.0, -20.0],
-            [140.0, -30.0],
-            [145.0, -25.0],
-            [130.0, -40.0],
-            [150.0, -35.0],
-        ]),
+        positions=np.array(
+            [
+                [120.0, -30.0],
+                [125.0, -25.0],
+                [130.0, -35.0],
+                [135.0, -20.0],
+                [140.0, -30.0],
+                [145.0, -25.0],
+                [130.0, -40.0],
+                [150.0, -35.0],
+            ]
+        ),
         source_type=1,
     )
 
     x_rec = np.linspace(115, 155, 15)
     y_rec = np.linspace(-40, -15, 12)
     xx, yy = np.meshgrid(x_rec, y_rec)
-    receivers = pyswmp.Receivers(
-        positions=np.column_stack([xx.ravel(), yy.ravel()])
-    )
+    receivers = pyswmp.Receivers(positions=np.column_stack([xx.ravel(), yy.ravel()]))
 
     opts = pyswmp.TrackerOptions(coordinate_system=2, dt=5.0, max_iterations=500)
     tracker = pyswmp.WaveFrontTracker(model, opts)
@@ -138,10 +144,12 @@ def _(mo):
 @app.cell
 def _(np, result_par, result_seq, t_par, t_seq):
     # Sort both result sets for comparison
-    seq_order = np.lexsort((result_seq.arrival_numbers, result_seq.receiver_ids,
-                            result_seq.source_ids))
-    par_order = np.lexsort((result_par.arrival_numbers, result_par.receiver_ids,
-                            result_par.source_ids))
+    seq_order = np.lexsort(
+        (result_seq.arrival_numbers, result_seq.receiver_ids, result_seq.source_ids)
+    )
+    par_order = np.lexsort(
+        (result_par.arrival_numbers, result_par.receiver_ids, result_par.source_ids)
+    )
 
     times_match = np.allclose(
         result_seq.travel_times[seq_order],

@@ -6,7 +6,6 @@ of configuration files.
 """
 
 from dataclasses import dataclass
-from typing import Optional
 from pathlib import Path
 
 
@@ -20,8 +19,8 @@ class TrackerOptions:
     Physical/Geometric Parameters:
         earth_radius: Radius of Earth in km (default: 6371.0)
         coordinate_system: Coordinate system type
-            1 = Cartesian cubic B-splines (default)
-            2 = Spherical splines
+            1 = Cartesian (positions in km)
+            2 = Spherical (positions in degrees, default)
 
     Integration Parameters:
         dt: ODE solver time step size (default: 5.0)
@@ -40,18 +39,20 @@ class TrackerOptions:
             1 = Kinematic ray tracing only
             2 = Kinematic ray tracing + spreading factors
         max_arrivals: Maximum number of arrivals per receiver (default: 10)
-        source_specific_receivers: Use source-specific receiver configuration (default: True)
+        source_specific_receivers: Use source-specific receiver configuration
+            (default: True). Only used when writing configuration files.
 
     Output Options:
         extract_raypaths: Extract ray path data (default: False)
         extract_wavefronts: Extract wavefront data (default: False)
         extract_frechet: Compute Fréchet derivatives (default: False)
-        raypath_storage: Ray storage mode (default: 2)
+        raypath_storage: Ray storage mode (default: 2). Only used when writing
+            configuration files.
             0 = No storage
             1 = One file
             2 = Sorted by arrival
             3 = Both formats
-        wavefront_interval: Store every n-th wavefront (default: 100)
+        wavefront_interval: Extract every n-th wavefront (default: 100)
 
     File Paths:
         velocity_file: Path to velocity model file (optional)
@@ -78,7 +79,7 @@ class TrackerOptions:
 
     # Physical/geometric parameters
     earth_radius: float = 6371.0
-    coordinate_system: int = 1
+    coordinate_system: int = 2
 
     # Integration parameters
     dt: float = 5.0
@@ -100,10 +101,10 @@ class TrackerOptions:
     wavefront_interval: int = 100
 
     # File paths (optional - can be provided separately)
-    velocity_file: Optional[str] = None
-    sources_file: Optional[str] = None
-    receivers_file: Optional[str] = None
-    receiver_mode_file: Optional[str] = None
+    velocity_file: str | None = None
+    sources_file: str | None = None
+    receivers_file: str | None = None
+    receiver_mode_file: str | None = None
 
     def __post_init__(self):
         """Validate parameters after initialization."""
@@ -161,25 +162,25 @@ class TrackerOptions:
             Dictionary with option values (excluding file paths)
         """
         return {
-            'earth_radius': self.earth_radius,
-            'coordinate_system': self.coordinate_system,
-            'dt': self.dt,
-            'max_iterations': self.max_iterations,
-            'n_bichar_nodes': self.n_bichar_nodes,
-            'ode_solver': self.ode_solver,
-            'interpolator': self.interpolator,
-            'computation_mode': self.computation_mode,
-            'max_arrivals': self.max_arrivals,
-            'source_specific_receivers': self.source_specific_receivers,
-            'extract_raypaths': self.extract_raypaths,
-            'extract_wavefronts': self.extract_wavefronts,
-            'extract_frechet': self.extract_frechet,
-            'raypath_storage': self.raypath_storage,
-            'wavefront_interval': self.wavefront_interval,
+            "earth_radius": self.earth_radius,
+            "coordinate_system": self.coordinate_system,
+            "dt": self.dt,
+            "max_iterations": self.max_iterations,
+            "n_bichar_nodes": self.n_bichar_nodes,
+            "ode_solver": self.ode_solver,
+            "interpolator": self.interpolator,
+            "computation_mode": self.computation_mode,
+            "max_arrivals": self.max_arrivals,
+            "source_specific_receivers": self.source_specific_receivers,
+            "extract_raypaths": self.extract_raypaths,
+            "extract_wavefronts": self.extract_wavefronts,
+            "extract_frechet": self.extract_frechet,
+            "raypath_storage": self.raypath_storage,
+            "wavefront_interval": self.wavefront_interval,
         }
 
     @classmethod
-    def from_config_file(cls, config_file: str) -> 'TrackerOptions':
+    def from_config_file(cls, config_file: str) -> "TrackerOptions":
         """Parse options from RAT configuration file.
 
         Args:
@@ -197,8 +198,12 @@ class TrackerOptions:
             raise FileNotFoundError(f"Configuration file not found: {config_file}")
 
         # Read configuration file
-        with open(config_path, 'r') as f:
-            lines = [line.split('!')[0].strip() for line in f if line.strip() and not line.strip().startswith('!')]
+        with open(config_path) as f:
+            lines = [
+                line.split("!")[0].strip()
+                for line in f
+                if line.strip() and not line.strip().startswith("!")
+            ]
 
         # Parse file paths (first 3 non-empty lines)
         velocity_file = lines[0] if len(lines) > 0 else None
@@ -213,7 +218,7 @@ class TrackerOptions:
         ode_solver = int(lines[7]) if len(lines) > 7 else 1
         interpolator = int(lines[8]) if len(lines) > 8 else 1
         max_arrivals = int(lines[9]) if len(lines) > 9 else 10
-        coordinate_system = int(lines[10]) if len(lines) > 10 else 1
+        coordinate_system = int(lines[10]) if len(lines) > 10 else 2
         earth_radius = float(lines[11]) if len(lines) > 11 else 6371.0
         source_specific_receivers = bool(int(lines[12])) if len(lines) > 12 else True
         receiver_mode_file = lines[13] if len(lines) > 13 else None

@@ -7,6 +7,7 @@ app = marimo.App()
 @app.cell
 def _():
     import marimo as mo
+
     return (mo,)
 
 
@@ -34,9 +35,11 @@ def _(mo):
 def _():
     from pathlib import Path
 
-    import numpy as np
     import matplotlib.pyplot as plt
+    import numpy as np
+
     import pyswmp
+
     return Path, np, plt, pyswmp
 
 
@@ -69,7 +72,10 @@ def _(Path, np, pyswmp):
 
     model = pyswmp.VelocityModel2D(
         velocities=_velocities,
-        x0=_x0, y0=_y0, dx=_dx, dy=_dy,
+        x0=_x0,
+        y0=_y0,
+        dx=_dx,
+        dy=_dy,
         cushion_nodes=_cn,
     )
 
@@ -191,21 +197,35 @@ def _(np, plt, result):
     _fig, (_ax1, _ax2) = plt.subplots(1, 2, figsize=(13, 5))
 
     # Arrival count histogram
-    _ax1.hist(_arrival_counts, bins=range(1, _arrival_counts.max() + 2), align="left",
-              color="steelblue", edgecolor="black", alpha=0.7)
-    _ax1.set(xlabel="Number of arrivals", ylabel="Number of receivers",
-             title="Arrivals per receiver")
+    _ax1.hist(
+        _arrival_counts,
+        bins=range(1, _arrival_counts.max() + 2),
+        align="left",
+        color="steelblue",
+        edgecolor="black",
+        alpha=0.7,
+    )
+    _ax1.set(
+        xlabel="Number of arrivals", ylabel="Number of receivers", title="Arrivals per receiver"
+    )
     _ax1.grid(True, alpha=0.3, axis="y")
 
     _multi = (_arrival_counts > 1).sum()
-    _ax1.annotate(f"{_multi}/{len(_unique_recs)} receivers\nwith multipathing",
-                  xy=(0.95, 0.95), xycoords="axes fraction", ha="right", va="top",
-                  fontsize=11, bbox=dict(boxstyle="round", fc="lightyellow", alpha=0.8))
+    _ax1.annotate(
+        f"{_multi}/{len(_unique_recs)} receivers\nwith multipathing",
+        xy=(0.95, 0.95),
+        xycoords="axes fraction",
+        ha="right",
+        va="top",
+        fontsize=11,
+        bbox={"boxstyle": "round", "fc": "lightyellow", "alpha": 0.8},
+    )
 
     # Travel time histogram (all arrivals)
     _ax2.hist(result.travel_times, bins=30, color="coral", edgecolor="black", alpha=0.7)
-    _ax2.set(xlabel="Travel time (s)", ylabel="Count",
-             title="Travel time distribution (all arrivals)")
+    _ax2.set(
+        xlabel="Travel time (s)", ylabel="Count", title="Travel time distribution (all arrivals)"
+    )
     _ax2.grid(True, alpha=0.3, axis="y")
 
     plt.tight_layout()

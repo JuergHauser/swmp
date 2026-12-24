@@ -1004,6 +1004,10 @@ end subroutine upsample_bspline
     real(kind=dbl):: dx,dy
     real(kind=dbl):: ds,d
 
+    if (coordsys==1) then
+       d=sqrt((x2-x1)**2+(y2-y1)**2)
+       return
+    end if
 
     x1r=x1/radian
     x2r=x2/radian
@@ -1422,4 +1426,3 @@ end do
 
 
 end module my_functions
-

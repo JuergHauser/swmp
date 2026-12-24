@@ -8,16 +8,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Build & Install
 
-Requires: Python 3.9+, CMake 3.15+, gfortran (or Intel/NVIDIA Fortran compiler).
+Requires: Python 3.11+, CMake 3.17+, gfortran (or Intel/NVIDIA Fortran compiler).
 
 ```bash
 pip install -e ".[dev]"          # editable install with dev extras
 pre-commit install               # set up pre-commit hooks
 ```
 
-Manual Fortran build (already done in `build/`):
+Manual Fortran build:
+
 ```bash
-cd build && cmake .. && make
+cmake -S . -B build && cmake --build build
 ```
 
 ## Testing
@@ -38,7 +39,7 @@ pre-commit run --all-files    # run all checks
 black --check src/ tests/     # formatting (line length 100)
 isort --check src/ tests/     # import sorting (profile=black)
 ruff check src/ tests/        # linting
-mypy src/                     # type checking (non-strict, non-blocking in CI)
+mypy src/                     # type checking (non-strict)
 ```
 
 ## Architecture
@@ -80,4 +81,5 @@ Layered architecture from low-level to high-level:
 
 - Commit messages: Conventional Commits (`feat(scope): subject`)
 - The `sundry/` directory contains archived legacy code and is excluded from all linting/formatting
-- Wavefront extraction from memory is NOT yet implemented in Fortran (TODO in `_libswmp.py`)
+- Ray angle in Fortran is measured from south towards east; azimuths returned to Python are clockwise from north, [0, 360)
+- All `LibSWMP` instances in one process share the Fortran module state

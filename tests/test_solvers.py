@@ -6,8 +6,8 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from pyswmp import WaveFrontTracker, WaveFrontTrackerResult, TrackerOptions
-from pyswmp.data import VelocityModel2D, Sources, Receivers, create_constant_velocity_model
+from pyswmp import TrackerOptions, WaveFrontTracker, WaveFrontTrackerResult
+from pyswmp.data import Receivers, Sources, VelocityModel2D, create_constant_velocity_model
 
 
 class TestWaveFrontTrackerNewConstructor:
@@ -129,6 +129,7 @@ class TestPoolDispatch:
             options=default_options,
         )
         from concurrent.futures import ThreadPoolExecutor
+
         with ThreadPoolExecutor(max_workers=1) as pool:
             with pytest.raises(ValueError, match="ThreadPoolExecutor is not supported"):
                 tracker.forward(pool=pool)
@@ -158,9 +159,9 @@ class TestSerializationFormat:
 
         model_dict, sources_dict, receivers_dict = tracker._serialize_data()
 
-        assert isinstance(model_dict['velocities'], np.ndarray)
-        assert isinstance(sources_dict['positions'], np.ndarray)
-        assert isinstance(receivers_dict['positions'], np.ndarray)
+        assert isinstance(model_dict["velocities"], np.ndarray)
+        assert isinstance(sources_dict["positions"], np.ndarray)
+        assert isinstance(receivers_dict["positions"], np.ndarray)
 
     def test_serialize_preserves_data(
         self, simple_velocity_model, simple_sources, simple_receivers, default_options
@@ -175,11 +176,11 @@ class TestSerializationFormat:
 
         model_dict, sources_dict, receivers_dict = tracker._serialize_data()
 
-        np.testing.assert_array_equal(model_dict['velocities'], simple_velocity_model.velocities)
-        assert model_dict['x0'] == simple_velocity_model.x0
-        assert model_dict['dx'] == simple_velocity_model.dx
-        np.testing.assert_array_equal(sources_dict['positions'], simple_sources.positions)
-        np.testing.assert_array_equal(receivers_dict['positions'], simple_receivers.positions)
+        np.testing.assert_array_equal(model_dict["velocities"], simple_velocity_model.velocities)
+        assert model_dict["x0"] == simple_velocity_model.x0
+        assert model_dict["dx"] == simple_velocity_model.dx
+        np.testing.assert_array_equal(sources_dict["positions"], simple_sources.positions)
+        np.testing.assert_array_equal(receivers_dict["positions"], simple_receivers.positions)
 
 
 class TestOptionsToDict:
@@ -195,10 +196,10 @@ class TestOptionsToDict:
         )
         d = opts.to_dict()
 
-        assert 'velocity_file' not in d
-        assert 'sources_file' not in d
-        assert 'receivers_file' not in d
-        assert 'receiver_mode_file' not in d
+        assert "velocity_file" not in d
+        assert "sources_file" not in d
+        assert "receivers_file" not in d
+        assert "receiver_mode_file" not in d
 
     def test_to_dict_includes_all_numeric_fields(self):
         """Test that to_dict() includes all numeric/bool configuration fields."""
@@ -206,11 +207,21 @@ class TestOptionsToDict:
         d = opts.to_dict()
 
         expected_keys = {
-            'earth_radius', 'coordinate_system', 'dt', 'max_iterations',
-            'n_bichar_nodes', 'ode_solver', 'interpolator', 'computation_mode',
-            'max_arrivals', 'source_specific_receivers', 'extract_raypaths',
-            'extract_wavefronts', 'extract_frechet', 'raypath_storage',
-            'wavefront_interval',
+            "earth_radius",
+            "coordinate_system",
+            "dt",
+            "max_iterations",
+            "n_bichar_nodes",
+            "ode_solver",
+            "interpolator",
+            "computation_mode",
+            "max_arrivals",
+            "source_specific_receivers",
+            "extract_raypaths",
+            "extract_wavefronts",
+            "extract_frechet",
+            "raypath_storage",
+            "wavefront_interval",
         }
         assert set(d.keys()) == expected_keys
 
@@ -290,12 +301,10 @@ class TestJacobianResultFields:
 
         # Check row offset: result2's rows should be offset by result1's row count (2)
         np.testing.assert_array_equal(
-            combined.jacobian_rows,
-            np.array([0, 0, 1, 2, 2], dtype=np.int32)
+            combined.jacobian_rows, np.array([0, 0, 1, 2, 2], dtype=np.int32)
         )
         np.testing.assert_array_equal(
-            combined.jacobian_cols,
-            np.array([0, 5, 3, 1, 8], dtype=np.int32)
+            combined.jacobian_cols, np.array([0, 5, 3, 1, 8], dtype=np.int32)
         )
 
     def test_jacobian_merge_one_empty(self):
@@ -329,7 +338,7 @@ class TestJacobianResultFields:
 
     def test_to_sparse_jacobian(self):
         """Test converting to scipy sparse matrix."""
-        scipy_sparse = pytest.importorskip("scipy.sparse")
+        pytest.importorskip("scipy.sparse")
 
         result = WaveFrontTrackerResult(
             source_ids=np.array([1, 1], dtype=np.int32),
@@ -404,9 +413,7 @@ class TestJacobianResultFields:
 class TestIntegrationJacobian:
     """Integration tests requiring compiled Fortran library."""
 
-    def test_forward_with_frechet(
-        self, simple_velocity_model, simple_sources, simple_receivers
-    ):
+    def test_forward_with_frechet(self, simple_velocity_model, simple_sources, simple_receivers):
         """Test forward modeling with Frechet matrix extraction."""
         opts = TrackerOptions(
             coordinate_system=2,
@@ -435,9 +442,7 @@ class TestIntegrationJacobian:
         assert len(result.receiver_ids) == len(result.travel_times)
         assert len(result.arrival_numbers) == len(result.travel_times)
 
-    def test_forward_new_api(
-        self, simple_velocity_model, simple_sources, simple_receivers
-    ):
+    def test_forward_new_api(self, simple_velocity_model, simple_sources, simple_receivers):
         """Test the new API: model at construction, source+receivers at forward()."""
         opts = TrackerOptions(coordinate_system=2, extract_raypaths=True)
 
@@ -451,7 +456,7 @@ class TestIntegrationJacobian:
         self, simple_velocity_model, simple_sources, simple_receivers
     ):
         """Test converting Frechet result to scipy sparse matrix."""
-        scipy_sparse = pytest.importorskip("scipy.sparse")
+        pytest.importorskip("scipy.sparse")
 
         opts = TrackerOptions(
             coordinate_system=2,
@@ -468,9 +473,7 @@ class TestIntegrationJacobian:
         assert J.shape[1] > 0
         assert J.nnz > 0
 
-    def test_forward_parallel_pool(
-        self, simple_velocity_model, simple_sources, simple_receivers
-    ):
+    def test_forward_parallel_pool(self, simple_velocity_model, simple_sources, simple_receivers):
         """Test forward with ProcessPoolExecutor produces same results as sequential."""
         from concurrent.futures import ProcessPoolExecutor
 

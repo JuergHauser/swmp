@@ -10,10 +10,7 @@ def simple_velocity_model():
     from pyswmp import create_constant_velocity_model
 
     return create_constant_velocity_model(
-        nx=50, ny=40,
-        x0=110.0, y0=-45.0,
-        dx=0.5, dy=0.5,
-        velocity=3.5
+        nx=50, ny=40, x0=110.0, y0=-45.0, dx=0.5, dy=0.5, velocity=3.5
     )
 
 
@@ -23,11 +20,7 @@ def gradient_velocity_model():
     from pyswmp import create_gradient_velocity_model
 
     return create_gradient_velocity_model(
-        nx=50, ny=40,
-        x0=110.0, y0=-45.0,
-        dx=0.5, dy=0.5,
-        v0=3.0,
-        gradient_x=0.01
+        nx=50, ny=40, x0=110.0, y0=-45.0, dx=0.5, dy=0.5, v0=3.0, gradient_x=0.01
     )
 
 
@@ -36,10 +29,7 @@ def simple_sources():
     """Create simple point sources for testing."""
     from pyswmp import Sources
 
-    return Sources(
-        positions=np.array([[135.0, -25.0], [140.0, -20.0]]),
-        source_type=1
-    )
+    return Sources(positions=np.array([[135.0, -25.0], [140.0, -20.0]]), source_type=1)
 
 
 @pytest.fixture
@@ -61,10 +51,7 @@ def default_options():
     """Create default tracker options for testing."""
     from pyswmp import TrackerOptions
 
-    return TrackerOptions(
-        coordinate_system=2,  # Spherical
-        max_arrivals=10
-    )
+    return TrackerOptions(coordinate_system=2, max_arrivals=10)  # Spherical
 
 
 @pytest.fixture
@@ -78,5 +65,5 @@ def sample_result():
         arrival_numbers=np.array([1, 1, 1, 1]),
         travel_times=np.array([10.5, 15.2, 12.3, 18.1]),
         azimuths=np.array([45.0, 90.0, 135.0, 180.0]),
-        spreading_factors=np.array([1.0, 1.5, 1.2, 1.8])
+        spreading_factors=np.array([1.0, 1.5, 1.2, 1.8]),
     )

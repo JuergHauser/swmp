@@ -7,6 +7,7 @@ defining function signatures and basic error handling.
 import ctypes
 import sys
 from pathlib import Path
+
 import numpy as np
 import numpy.ctypeslib as npct
 
@@ -15,10 +16,12 @@ SWMP_SUCCESS = 0
 SWMP_ERROR_FILE = -1
 SWMP_ERROR_MEMORY = -2
 SWMP_ERROR_INVALID_PARAM = -3
+SWMP_ERROR_NUMERICAL = -4
 
 
 class SWMPError(Exception):
     """Exception raised when SWMP library returns an error."""
+
     pass
 
 
@@ -35,28 +38,32 @@ def _find_library():
     pkg_dir = Path(__file__).parent
 
     # Platform-specific library names
-    if sys.platform == 'darwin':
-        lib_patterns = ['libswmp.dylib', 'libswmp.so']
-    elif sys.platform == 'win32':
-        lib_patterns = ['swmp.dll', 'libswmp.dll']
+    if sys.platform == "darwin":
+        lib_patterns = ["libswmp.dylib", "libswmp.so"]
+    elif sys.platform == "win32":
+        lib_patterns = ["swmp.dll", "libswmp.dll"]
     else:  # Linux and others
-        lib_patterns = ['libswmp.so']
+        lib_patterns = ["libswmp.so"]
 
     # Also check for Python extension module name
     from sysconfig import get_config_var
-    ext_suffix = get_config_var('EXT_SUFFIX')
-    if ext_suffix:
-        lib_patterns.insert(0, f'libswmp{ext_suffix}')
 
-    for pattern in lib_patterns:
-        lib_path = pkg_dir / pattern
-        if lib_path.exists():
-            return str(lib_path)
+    ext_suffix = get_config_var("EXT_SUFFIX")
+    if ext_suffix:
+        lib_patterns.insert(0, f"libswmp{ext_suffix}")
+
+    # An editable install keeps the Python files in the source tree but puts the
+    # library into the pyswmp directory in site-packages
+    for directory in [pkg_dir, *(Path(entry) / "pyswmp" for entry in sys.path if entry)]:
+        for pattern in lib_patterns:
+            lib_path = directory / pattern
+            if lib_path.exists():
+                return str(lib_path)
 
     # Check build directory (development case)
     build_dirs = [
-        pkg_dir.parent.parent / 'build',
-        pkg_dir.parent.parent / 'build' / 'lib',
+        pkg_dir.parent.parent / "build",
+        pkg_dir.parent.parent / "build" / "lib",
     ]
 
     for build_dir in build_dirs:
@@ -77,7 +84,11 @@ class LibSWMP:
     """Wrapper for the SWMP Fortran library.
 
     This class loads the compiled library and defines ctypes signatures
-    for all C-callable functions. Each instance maintains independent state.
+    for all C-callable functions.
+
+    The Fortran code keeps its state in module variables, and loading the same
+    library twice in one process returns the same handle. All instances in one
+    process therefore share state; only separate processes are independent.
 
     Example:
         >>> lib = LibSWMP()
@@ -107,8 +118,8 @@ class LibSWMP:
         # ================================================================
         lib.get_last_error.argtypes = [
             ctypes.POINTER(ctypes.c_int32),  # error code
-            ctypes.c_char_p,                  # message buffer
-            ctypes.c_int32,                   # buffer length
+            ctypes.c_char_p,  # message buffer
+            ctypes.c_int32,  # buffer length
         ]
         lib.get_last_error.restype = ctypes.c_int32
 
@@ -172,17 +183,15 @@ class LibSWMP:
         # ================================================================
         # In-Memory Data Extraction - Arrivals
         # ================================================================
-        lib.get_number_of_arrivals_in_memory.argtypes = [
-            ctypes.POINTER(ctypes.c_int32)
-        ]
+        lib.get_number_of_arrivals_in_memory.argtypes = [ctypes.POINTER(ctypes.c_int32)]
         lib.get_number_of_arrivals_in_memory.restype = ctypes.c_int32
 
         lib.get_arrivals_from_memory.argtypes = [
-            npct.ndpointer(dtype=np.int32, flags='C_CONTIGUOUS'),  # receivers
-            npct.ndpointer(dtype=np.int32, flags='C_CONTIGUOUS'),  # arrival_nums
-            npct.ndpointer(dtype=np.float32, flags='C_CONTIGUOUS'),  # times
-            npct.ndpointer(dtype=np.float32, flags='C_CONTIGUOUS'),  # azimuths
-            npct.ndpointer(dtype=np.float32, flags='C_CONTIGUOUS'),  # spreading
+            npct.ndpointer(dtype=np.int32, flags="C_CONTIGUOUS"),  # receivers
+            npct.ndpointer(dtype=np.int32, flags="C_CONTIGUOUS"),  # arrival_nums
+            npct.ndpointer(dtype=np.float32, flags="C_CONTIGUOUS"),  # times
+            npct.ndpointer(dtype=np.float32, flags="C_CONTIGUOUS"),  # azimuths
+            npct.ndpointer(dtype=np.float32, flags="C_CONTIGUOUS"),  # spreading
             ctypes.c_int32,  # array size
         ]
         lib.get_arrivals_from_memory.restype = ctypes.c_int32
@@ -197,15 +206,15 @@ class LibSWMP:
         lib.get_raypath_count_in_memory.restype = ctypes.c_int32
 
         lib.get_raypath_metadata_from_memory.argtypes = [
-            npct.ndpointer(dtype=np.int32, flags='C_CONTIGUOUS'),  # receivers
-            npct.ndpointer(dtype=np.int32, flags='C_CONTIGUOUS'),  # arrival_nums
-            npct.ndpointer(dtype=np.int32, flags='C_CONTIGUOUS'),  # npts
+            npct.ndpointer(dtype=np.int32, flags="C_CONTIGUOUS"),  # receivers
+            npct.ndpointer(dtype=np.int32, flags="C_CONTIGUOUS"),  # arrival_nums
+            npct.ndpointer(dtype=np.int32, flags="C_CONTIGUOUS"),  # npts
             ctypes.c_int32,  # n_paths
         ]
         lib.get_raypath_metadata_from_memory.restype = ctypes.c_int32
 
         lib.get_raypath_positions_from_memory.argtypes = [
-            npct.ndpointer(dtype=np.float32, flags='C_CONTIGUOUS'),  # positions
+            npct.ndpointer(dtype=np.float32, flags="C_CONTIGUOUS"),  # positions
             ctypes.c_int32,  # total_points
         ]
         lib.get_raypath_positions_from_memory.restype = ctypes.c_int32
@@ -213,9 +222,23 @@ class LibSWMP:
         # ================================================================
         # In-Memory Data Extraction - Wavefronts
         # ================================================================
-        # Note: Wavefront extraction functions not yet implemented in Fortran
-        # Skip for now to allow basic functionality to work
-        # TODO: Implement get_wavefront_count_in_memory, etc. in m_swmp.f90
+        lib.set_wavefront_interval.argtypes = [ctypes.c_int32]
+        lib.set_wavefront_interval.restype = None
+
+        lib.get_wavefront_count_in_memory.argtypes = [
+            ctypes.POINTER(ctypes.c_int32),  # n_segments
+            ctypes.POINTER(ctypes.c_int32),  # total_points
+        ]
+        lib.get_wavefront_count_in_memory.restype = ctypes.c_int32
+
+        lib.get_wavefronts_from_memory.argtypes = [
+            npct.ndpointer(dtype=np.int32, flags="C_CONTIGUOUS"),  # iterations
+            npct.ndpointer(dtype=np.int32, flags="C_CONTIGUOUS"),  # npts
+            npct.ndpointer(dtype=np.float32, flags="C_CONTIGUOUS"),  # positions
+            ctypes.c_int32,  # n_segments
+            ctypes.c_int32,  # total_points
+        ]
+        lib.get_wavefronts_from_memory.restype = ctypes.c_int32
 
         # ================================================================
         # In-Memory Data Setting - Model, Sources, Receivers (File-Free API)
@@ -228,21 +251,25 @@ class LibSWMP:
             ctypes.c_float,  # dx
             ctypes.c_float,  # dy
             ctypes.c_int32,  # cn
-            npct.ndpointer(dtype=np.float32, flags='C_CONTIGUOUS'),  # values
+            npct.ndpointer(dtype=np.float32, flags="C_CONTIGUOUS"),  # values
         ]
         lib.set_velocity_model_from_memory.restype = None
 
         lib.set_sources_from_memory.argtypes = [
             ctypes.c_int32,  # n_sources
             ctypes.c_int32,  # source_type
-            npct.ndpointer(dtype=np.float64, ndim=2, flags='F_CONTIGUOUS'),  # positions (Fortran order)
+            npct.ndpointer(
+                dtype=np.float64, ndim=2, flags="F_CONTIGUOUS"
+            ),  # positions (Fortran order)
         ]
         lib.set_sources_from_memory.restype = None
 
         lib.set_receivers_from_memory.argtypes = [
             ctypes.c_int32,  # n_receivers
             ctypes.c_int32,  # max_arrivals
-            npct.ndpointer(dtype=np.float64, ndim=2, flags='F_CONTIGUOUS'),  # positions (Fortran order)
+            npct.ndpointer(
+                dtype=np.float64, ndim=2, flags="F_CONTIGUOUS"
+            ),  # positions (Fortran order)
         ]
         lib.set_receivers_from_memory.restype = None
 
@@ -265,21 +292,21 @@ class LibSWMP:
         lib.resample_model.restype = None
 
         lib.get_resampled_model_meta_data.argtypes = [
-            ctypes.POINTER(ctypes.c_float),   # x0
-            ctypes.POINTER(ctypes.c_float),   # y0
-            ctypes.POINTER(ctypes.c_int32),   # nx
-            ctypes.POINTER(ctypes.c_int32),   # ny
-            ctypes.POINTER(ctypes.c_float),   # dx
-            ctypes.POINTER(ctypes.c_float),   # dy
-            ctypes.POINTER(ctypes.c_int32),   # cn
+            ctypes.POINTER(ctypes.c_float),  # x0
+            ctypes.POINTER(ctypes.c_float),  # y0
+            ctypes.POINTER(ctypes.c_int32),  # nx
+            ctypes.POINTER(ctypes.c_int32),  # ny
+            ctypes.POINTER(ctypes.c_float),  # dx
+            ctypes.POINTER(ctypes.c_float),  # dy
+            ctypes.POINTER(ctypes.c_int32),  # cn
         ]
         lib.get_resampled_model_meta_data.restype = None
 
         lib.get_resampled_model_vector.argtypes = [
-            ctypes.POINTER(ctypes.c_float),          # val (out)
-            ctypes.POINTER(ctypes.c_int32),          # nx  (in, by-ref)
-            ctypes.POINTER(ctypes.c_int32),          # ny  (in, by-ref)
-            ctypes.POINTER(ctypes.c_int32),          # cn  (in, by-ref)
+            ctypes.POINTER(ctypes.c_float),  # val (out)
+            ctypes.POINTER(ctypes.c_int32),  # nx  (in, by-ref)
+            ctypes.POINTER(ctypes.c_int32),  # ny  (in, by-ref)
+            ctypes.POINTER(ctypes.c_int32),  # cn  (in, by-ref)
         ]
         lib.get_resampled_model_vector.restype = None
 
@@ -294,9 +321,9 @@ class LibSWMP:
         lib.get_sparse_jacobian_size.restype = None
 
         lib.get_sparse_jacobian.argtypes = [
-            npct.ndpointer(dtype=np.float32, flags='C_CONTIGUOUS'),  # jrow
-            npct.ndpointer(dtype=np.float32, flags='C_CONTIGUOUS'),  # jcol
-            npct.ndpointer(dtype=np.float32, flags='C_CONTIGUOUS'),  # jval
+            npct.ndpointer(dtype=np.float32, flags="C_CONTIGUOUS"),  # jrow
+            npct.ndpointer(dtype=np.float32, flags="C_CONTIGUOUS"),  # jcol
+            npct.ndpointer(dtype=np.float32, flags="C_CONTIGUOUS"),  # jval
             ctypes.c_int32,  # n (nnz)
         ]
         lib.get_sparse_jacobian.restype = None
@@ -314,12 +341,8 @@ class LibSWMP:
             # Get detailed error message from library
             error_code = ctypes.c_int32()
             msg_buf = ctypes.create_string_buffer(256)
-            self._lib.get_last_error(
-                ctypes.byref(error_code),
-                msg_buf,
-                256
-            )
-            msg = msg_buf.value.decode('utf-8', errors='replace').strip()
+            self._lib.get_last_error(ctypes.byref(error_code), msg_buf, 256)
+            msg = msg_buf.value.decode("utf-8", errors="replace").strip()
 
             if not msg:
                 msg = f"Unknown error (code {status})"
@@ -340,12 +363,12 @@ class LibSWMP:
             config_file: Path to configuration file
         """
         if isinstance(config_file, str):
-            config_file = config_file.encode('utf-8')
+            config_file = config_file.encode("utf-8")
         # rat_read_conf doesn't return status, but we can check for exceptions
         try:
             self._lib.rat_read_conf(config_file, len(config_file))
         except Exception as e:
-            raise SWMPError(f"Failed to read configuration: {e}")
+            raise SWMPError(f"Failed to read configuration: {e}") from e
 
     def run_forward(self):
         """Run forward modeling for all sources (sequential).
@@ -459,30 +482,32 @@ class LibSWMP:
         # Get positions — Fortran writes positions(total_points, 2) in column-major
         # order: all x-coordinates first, then all y-coordinates
         positions = np.zeros(total_pts.value * 2, dtype=np.float32)
-        status = self._lib.get_raypath_positions_from_memory(
-            positions, total_pts.value
-        )
+        status = self._lib.get_raypath_positions_from_memory(positions, total_pts.value)
         self.check_error(status)
 
         # Reshape from Fortran column-major: first N floats = x, next N = y
-        all_x = positions[:total_pts.value]
-        all_y = positions[total_pts.value:]
+        all_x = positions[: total_pts.value]
+        all_y = positions[total_pts.value :]
 
         # Reconstruct raypaths
         raypaths = []
         pos_idx = 0
         for i in range(n_paths.value):
             n = npts[i]
-            path = np.column_stack([
-                all_x[pos_idx:pos_idx + n],
-                all_y[pos_idx:pos_idx + n],
-            ])
-            raypaths.append({
-                'source': source_id,
-                'receiver': int(receivers[i]),
-                'arrival': int(arrival_nums[i]),
-                'path': path,
-            })
+            path = np.column_stack(
+                [
+                    all_x[pos_idx : pos_idx + n],
+                    all_y[pos_idx : pos_idx + n],
+                ]
+            )
+            raypaths.append(
+                {
+                    "source": source_id,
+                    "receiver": int(receivers[i]),
+                    "arrival": int(arrival_nums[i]),
+                    "path": path,
+                }
+            )
             pos_idx += n
 
         return raypaths
@@ -494,14 +519,33 @@ class LibSWMP:
             source_id: Source ID for which wavefronts were computed
 
         Returns:
-            List of wavefront arrays (each is ndarray of shape (n, 2))
-
-        Note:
-            Wavefront extraction not yet implemented in Fortran.
-            This method always returns an empty list.
+            List of wavefront segments in order of increasing time, each an
+            ndarray of shape (n, 2). Every n-th wavefront is returned (see
+            ``set_wavefront_interval``). A wavefront that has been cut, for
+            example by the model boundary, contributes several segments; an
+            uncut wavefront is one closed segment.
         """
-        # TODO: Implement wavefront extraction functions in m_swmp.f90
-        return []
+        n_segments = ctypes.c_int32()
+        total_pts = ctypes.c_int32()
+        status = self._lib.get_wavefront_count_in_memory(
+            ctypes.byref(n_segments), ctypes.byref(total_pts)
+        )
+        self.check_error(status)
+
+        if n_segments.value == 0:
+            return []
+
+        iterations = np.zeros(n_segments.value, dtype=np.int32)
+        npts = np.zeros(n_segments.value, dtype=np.int32)
+        positions = np.zeros(total_pts.value * 2, dtype=np.float32)
+        status = self._lib.get_wavefronts_from_memory(
+            iterations, npts, positions, n_segments.value, total_pts.value
+        )
+        self.check_error(status)
+
+        # Fortran column-major: all x-coordinates first, then all y-coordinates
+        points = positions.reshape(2, -1).T
+        return [seg.copy() for seg in np.split(points, np.cumsum(npts)[:-1])]
 
     # ================================================================
     # Parameter Configuration Methods
@@ -575,8 +619,8 @@ class LibSWMP:
 
         Args:
             velint: Coordinate system
-                1 = Cartesian cubic B-splines
-                2 = Spherical splines
+                1 = Cartesian (positions in km)
+                2 = Spherical (positions in degrees)
         """
         self._lib.set_velint(ctypes.c_int32(velint))
 
@@ -587,6 +631,14 @@ class LibSWMP:
             rearth: Earth radius in km (default: 6371.0)
         """
         self._lib.set_rearth(ctypes.c_float(rearth))
+
+    def set_wavefront_interval(self, interval):
+        """Set which wavefronts are extracted.
+
+        Args:
+            interval: Extract every n-th wavefront
+        """
+        self._lib.set_wavefront_interval(ctypes.c_int32(interval))
 
     def set_do_rays(self, flag):
         """Enable or disable ray path computation in Fortran.
@@ -621,9 +673,7 @@ class LibSWMP:
         nr = ctypes.c_int32()
         nc = ctypes.c_int32()
         nnz = ctypes.c_int32()
-        self._lib.get_sparse_jacobian_size(
-            ctypes.byref(nr), ctypes.byref(nc), ctypes.byref(nnz)
-        )
+        self._lib.get_sparse_jacobian_size(ctypes.byref(nr), ctypes.byref(nc), ctypes.byref(nnz))
 
         if nnz.value == 0:
             return None
@@ -661,6 +711,7 @@ class LibSWMP:
         self.set_max_arrivals(options.max_arrivals)
         self.set_coordinate_system(options.coordinate_system)
         self.set_earth_radius(options.earth_radius)
+        self.set_wavefront_interval(options.wavefront_interval)
         # Set ray/frechet computation flags
         self.set_do_rays(options.extract_raypaths or options.extract_frechet)
         self.set_do_frechet(options.extract_frechet)
@@ -697,11 +748,7 @@ class LibSWMP:
         # Fortran expects array of size (nx+2*cn, ny+2*cn)
         if model.cushion_nodes > 0:
             # Pad with edge replication
-            padded = np.pad(
-                velocities,
-                pad_width=model.cushion_nodes,
-                mode='edge'
-            )
+            padded = np.pad(velocities, pad_width=model.cushion_nodes, mode="edge")
         else:
             padded = velocities
 
@@ -718,7 +765,7 @@ class LibSWMP:
             ctypes.c_float(model.dx),
             ctypes.c_float(model.dy),
             ctypes.c_int32(model.cushion_nodes),
-            vel_flat
+            vel_flat,
         )
 
     def set_sources(self, sources):
@@ -738,6 +785,8 @@ class LibSWMP:
 
         if not isinstance(sources, Sources):
             raise TypeError("sources must be a Sources instance")
+        if sources.source_type != 1:
+            raise NotImplementedError("Only point sources (source_type=1) are supported")
 
         # Ensure positions are Fortran-contiguous (column-major)
         # Fortran expects dimension(n, 2) in column-major order
@@ -745,9 +794,7 @@ class LibSWMP:
 
         # Set sources in Fortran
         self._lib.set_sources_from_memory(
-            ctypes.c_int32(sources.n_sources),
-            ctypes.c_int32(sources.source_type),
-            positions
+            ctypes.c_int32(sources.n_sources), ctypes.c_int32(sources.source_type), positions
         )
 
     def set_receivers(self, receivers, max_arrivals=10):
@@ -775,9 +822,7 @@ class LibSWMP:
 
         # Set receivers in Fortran
         self._lib.set_receivers_from_memory(
-            ctypes.c_int32(receivers.n_receivers),
-            ctypes.c_int32(max_arrivals),
-            positions
+            ctypes.c_int32(receivers.n_receivers), ctypes.c_int32(max_arrivals), positions
         )
 
     def get_velocity_model(self):
@@ -809,7 +854,7 @@ class LibSWMP:
             ctypes.byref(ny),
             ctypes.byref(dx),
             ctypes.byref(dy),
-            ctypes.byref(cn)
+            ctypes.byref(cn),
         )
 
         # Get velocity data — get_model_vector(val, nx, ny, cn) returns
@@ -824,13 +869,13 @@ class LibSWMP:
             vel_flat.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
             ctypes.byref(nx),
             ctypes.byref(ny),
-            ctypes.byref(cn)
+            ctypes.byref(cn),
         )
 
         # Reshape full grid (C-order matches velnod2id), then trim cushion
         vel_full = vel_flat.reshape((full_nx, full_ny))
         c = cn.value
-        velocities = vel_full[c:c + nx.value, c:c + ny.value].copy()
+        velocities = vel_full[c : c + nx.value, c : c + ny.value].copy()
 
         return VelocityModel2D(
             velocities=velocities,
@@ -838,7 +883,7 @@ class LibSWMP:
             y0=y0.value,
             dx=dx.value,
             dy=dy.value,
-            cushion_nodes=cn.value
+            cushion_nodes=cn.value,
         )
 
     def resample_model(self, factor_x=4, factor_y=4):
@@ -869,9 +914,12 @@ class LibSWMP:
         cn = ctypes.c_int32()
 
         self._lib.get_resampled_model_meta_data(
-            ctypes.byref(x0), ctypes.byref(y0),
-            ctypes.byref(nx), ctypes.byref(ny),
-            ctypes.byref(dx), ctypes.byref(dy),
+            ctypes.byref(x0),
+            ctypes.byref(y0),
+            ctypes.byref(nx),
+            ctypes.byref(ny),
+            ctypes.byref(dx),
+            ctypes.byref(dy),
             ctypes.byref(cn),
         )
 
@@ -891,7 +939,7 @@ class LibSWMP:
         # Reshape (C-order matches velnod2id), trim cushion
         vel_full = vel_flat.reshape((full_nx, full_ny))
         c = cn.value
-        velocities = vel_full[c:c + nx.value, c:c + ny.value].copy()
+        velocities = vel_full[c : c + nx.value, c : c + ny.value].copy()
 
         return VelocityModel2D(
             velocities=velocities,

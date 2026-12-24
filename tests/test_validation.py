@@ -24,7 +24,7 @@ def great_circle_distance(lon1, lat1, lon2, lat2, radius=6371.0):
 
     dlon = lon2 - lon1
     dlat = lat2 - lat1
-    a = np.sin(dlat/2)**2 + np.cos(lat1) * np.cos(lat2) * np.sin(dlon/2)**2
+    a = np.sin(dlat / 2) ** 2 + np.cos(lat1) * np.cos(lat2) * np.sin(dlon / 2) ** 2
     c = 2 * np.arcsin(np.sqrt(a))
 
     return radius * c
@@ -39,32 +39,29 @@ def test_great_circle_accuracy_simple():
     """
     # Create constant velocity model
     model = pyswmp.create_constant_velocity_model(
-        nx=90, ny=45,  # Coarser grid for faster test
-        x0=-180.0, y0=-90.0,
-        dx=4.0, dy=4.0,  # 4 degree resolution
+        nx=90,
+        ny=45,  # Coarser grid for faster test
+        x0=-180.0,
+        y0=-90.0,
+        dx=4.0,
+        dy=4.0,  # 4 degree resolution
         velocity=4.0,
-        cushion_nodes=3
+        cushion_nodes=3,
     )
 
     # Single source
     source_lon, source_lat = 0.0, 0.0  # Equator at prime meridian
-    sources = pyswmp.Sources(
-        positions=np.array([[source_lon, source_lat]]),
-        source_type=1
-    )
+    sources = pyswmp.Sources(positions=np.array([[source_lon, source_lat]]), source_type=1)
 
     # Small grid of receivers
     lon_rec = np.linspace(-60, 60, 10)
     lat_rec = np.linspace(-30, 30, 8)
     lon_grid, lat_grid = np.meshgrid(lon_rec, lat_rec)
-    receivers = pyswmp.Receivers(
-        positions=np.column_stack([lon_grid.ravel(), lat_grid.ravel()])
-    )
+    receivers = pyswmp.Receivers(positions=np.column_stack([lon_grid.ravel(), lat_grid.ravel()]))
 
     # Compute analytical solution
     distances = great_circle_distance(
-        source_lon, source_lat,
-        receivers.positions[:, 0], receivers.positions[:, 1]
+        source_lon, source_lat, receivers.positions[:, 0], receivers.positions[:, 1]
     )
     analytical_times = distances / 4.0
 
@@ -76,25 +73,26 @@ def test_great_circle_accuracy_simple():
         earth_radius=6371.0,
         computation_mode=1,
         max_arrivals=5,
-        ode_solver=2
+        ode_solver=2,
     )
 
     tracker = pyswmp.WaveFrontTracker(
-        model=model,
-        sources=sources,
-        receivers=receivers,
-        options=opts
+        model=model, sources=sources, receivers=receivers, options=opts
     )
 
     result = tracker.forward()
 
     # Match results
     receiver_to_time = {}
-    for rec_id, arr_num, tt in zip(result.receiver_ids, result.arrival_numbers, result.travel_times):
+    for rec_id, arr_num, tt in zip(
+        result.receiver_ids, result.arrival_numbers, result.travel_times, strict=True
+    ):
         if arr_num == 1:
             receiver_to_time[rec_id] = tt
 
-    numerical_times = np.array([receiver_to_time.get(i+1, np.nan) for i in range(receivers.n_receivers)])
+    numerical_times = np.array(
+        [receiver_to_time.get(i + 1, np.nan) for i in range(receivers.n_receivers)]
+    )
 
     # Compute errors
     valid_mask = ~np.isnan(numerical_times)
@@ -109,17 +107,20 @@ def test_great_circle_accuracy_simple():
     mean_abs_rel_error = np.abs(relative_errors).mean()
     max_abs_rel_error = np.abs(relative_errors).max()
 
-    assert mean_abs_rel_error < 2.0, \
-        f"Mean absolute relative error ({mean_abs_rel_error:.3f}%) exceeds 2%"
-    assert max_abs_rel_error < 5.0, \
-        f"Max absolute relative error ({max_abs_rel_error:.3f}%) exceeds 5%"
+    assert (
+        mean_abs_rel_error < 2.0
+    ), f"Mean absolute relative error ({mean_abs_rel_error:.3f}%) exceeds 2%"
+    assert (
+        max_abs_rel_error < 5.0
+    ), f"Max absolute relative error ({max_abs_rel_error:.3f}%) exceeds 5%"
 
     # Check that most receivers are within 1% error
     within_1pct = (np.abs(relative_errors) < 1.0).sum()
     pct_within_1pct = 100 * within_1pct / valid_mask.sum()
 
-    assert pct_within_1pct > 70, \
-        f"Only {pct_within_1pct:.1f}% of receivers within 1% error (expected >70%)"
+    assert (
+        pct_within_1pct > 70
+    ), f"Only {pct_within_1pct:.1f}% of receivers within 1% error (expected >70%)"
 
 
 @pytest.mark.slow
@@ -133,11 +134,7 @@ def test_great_circle_different_velocities(velocity):
     """
     # Small model for fast testing
     model = pyswmp.create_constant_velocity_model(
-        nx=45, ny=23,
-        x0=-90.0, y0=-45.0,
-        dx=4.0, dy=4.0,
-        velocity=velocity,
-        cushion_nodes=3
+        nx=45, ny=23, x0=-90.0, y0=-45.0, dx=4.0, dy=4.0, velocity=velocity, cushion_nodes=3
     )
 
     # Source and receivers
@@ -148,14 +145,11 @@ def test_great_circle_different_velocities(velocity):
     lon_rec = np.linspace(-60, 60, 6)
     lat_rec = np.linspace(-30, 30, 5)
     lon_grid, lat_grid = np.meshgrid(lon_rec, lat_rec)
-    receivers = pyswmp.Receivers(
-        positions=np.column_stack([lon_grid.ravel(), lat_grid.ravel()])
-    )
+    receivers = pyswmp.Receivers(positions=np.column_stack([lon_grid.ravel(), lat_grid.ravel()]))
 
     # Analytical solution
     distances = great_circle_distance(
-        source_lon, source_lat,
-        receivers.positions[:, 0], receivers.positions[:, 1]
+        source_lon, source_lat, receivers.positions[:, 0], receivers.positions[:, 1]
     )
     analytical_times = distances / velocity
 
@@ -166,7 +160,7 @@ def test_great_circle_different_velocities(velocity):
         coordinate_system=2,
         earth_radius=6371.0,
         computation_mode=1,
-        max_arrivals=3
+        max_arrivals=3,
     )
 
     tracker = pyswmp.WaveFrontTracker(
@@ -176,11 +170,15 @@ def test_great_circle_different_velocities(velocity):
 
     # Match and compute errors
     receiver_to_time = {}
-    for rec_id, arr_num, tt in zip(result.receiver_ids, result.arrival_numbers, result.travel_times):
+    for rec_id, arr_num, tt in zip(
+        result.receiver_ids, result.arrival_numbers, result.travel_times, strict=True
+    ):
         if arr_num == 1:
             receiver_to_time[rec_id] = tt
 
-    numerical_times = np.array([receiver_to_time.get(i+1, np.nan) for i in range(receivers.n_receivers)])
+    numerical_times = np.array(
+        [receiver_to_time.get(i + 1, np.nan) for i in range(receivers.n_receivers)]
+    )
     valid_mask = ~np.isnan(numerical_times)
 
     assert valid_mask.sum() > 0, f"No arrivals for velocity={velocity} km/s"
@@ -190,8 +188,9 @@ def test_great_circle_different_velocities(velocity):
 
     # Accuracy should be velocity-independent (percentage error)
     mean_abs_rel_error = np.abs(relative_errors).mean()
-    assert mean_abs_rel_error < 2.5, \
-        f"Velocity {velocity} km/s: Mean error {mean_abs_rel_error:.3f}% exceeds 2.5%"
+    assert (
+        mean_abs_rel_error < 2.5
+    ), f"Velocity {velocity} km/s: Mean error {mean_abs_rel_error:.3f}% exceeds 2.5%"
 
 
 def test_haversine_formula():
@@ -217,10 +216,7 @@ def test_haversine_formula():
 def test_constant_velocity_model_uniformity():
     """Test that constant velocity model is actually constant."""
     model = pyswmp.create_constant_velocity_model(
-        nx=50, ny=40,
-        x0=0.0, y0=0.0,
-        dx=1.0, dy=1.0,
-        velocity=3.5
+        nx=50, ny=40, x0=0.0, y0=0.0, dx=1.0, dy=1.0, velocity=3.5
     )
 
     # All velocities should be exactly 3.5
@@ -239,11 +235,7 @@ def test_great_circle_accuracy_full():
     """
     # Full resolution model
     model = pyswmp.create_constant_velocity_model(
-        nx=180, ny=90,
-        x0=-180.0, y0=-90.0,
-        dx=2.0, dy=2.0,
-        velocity=4.0,
-        cushion_nodes=3
+        nx=180, ny=90, x0=-180.0, y0=-90.0, dx=2.0, dy=2.0, velocity=4.0, cushion_nodes=3
     )
 
     # Source
@@ -254,14 +246,11 @@ def test_great_circle_accuracy_full():
     lon_rec = np.linspace(120, -120, 30)
     lat_rec = np.linspace(-60, 60, 20)
     lon_grid, lat_grid = np.meshgrid(lon_rec, lat_rec)
-    receivers = pyswmp.Receivers(
-        positions=np.column_stack([lon_grid.ravel(), lat_grid.ravel()])
-    )
+    receivers = pyswmp.Receivers(positions=np.column_stack([lon_grid.ravel(), lat_grid.ravel()]))
 
     # Analytical solution
     distances = great_circle_distance(
-        source_lon, source_lat,
-        receivers.positions[:, 0], receivers.positions[:, 1]
+        source_lon, source_lat, receivers.positions[:, 0], receivers.positions[:, 1]
     )
     analytical_times = distances / 4.0
 
@@ -273,7 +262,7 @@ def test_great_circle_accuracy_full():
         earth_radius=6371.0,
         computation_mode=1,
         max_arrivals=5,
-        ode_solver=2
+        ode_solver=2,
     )
 
     tracker = pyswmp.WaveFrontTracker(
@@ -283,11 +272,15 @@ def test_great_circle_accuracy_full():
 
     # Match and compute errors
     receiver_to_time = {}
-    for rec_id, arr_num, tt in zip(result.receiver_ids, result.arrival_numbers, result.travel_times):
+    for rec_id, arr_num, tt in zip(
+        result.receiver_ids, result.arrival_numbers, result.travel_times, strict=True
+    ):
         if arr_num == 1:
             receiver_to_time[rec_id] = tt
 
-    numerical_times = np.array([receiver_to_time.get(i+1, np.nan) for i in range(receivers.n_receivers)])
+    numerical_times = np.array(
+        [receiver_to_time.get(i + 1, np.nan) for i in range(receivers.n_receivers)]
+    )
     valid_mask = ~np.isnan(numerical_times)
 
     errors = numerical_times[valid_mask] - analytical_times[valid_mask]
@@ -297,11 +290,13 @@ def test_great_circle_accuracy_full():
     mean_abs_rel_error = np.abs(relative_errors).mean()
     within_1pct = (np.abs(relative_errors) < 1.0).sum() / valid_mask.sum() * 100
 
-    assert mean_abs_rel_error < 1.0, \
-        f"Full validation failed: mean error {mean_abs_rel_error:.3f}% exceeds 1%"
-    assert within_1pct > 90, \
-        f"Full validation failed: only {within_1pct:.1f}% within 1% (expected >90%)"
+    assert (
+        mean_abs_rel_error < 1.0
+    ), f"Full validation failed: mean error {mean_abs_rel_error:.3f}% exceeds 1%"
+    assert (
+        within_1pct > 90
+    ), f"Full validation failed: only {within_1pct:.1f}% within 1% (expected >90%)"
 
-    print(f"\n✓ Full validation PASSED:")
+    print("\n✓ Full validation PASSED:")
     print(f"  Mean abs rel error: {mean_abs_rel_error:.4f}%")
     print(f"  Within 1% error: {within_1pct:.1f}%")

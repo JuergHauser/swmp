@@ -20,7 +20,7 @@
 !
 ! * m_solver *
 !
-! Fortran modules to access functionality provided by command line executables 
+! Fortran modules to access functionality provided by command line executables
 ! from Python
 !
 !   This file is part of swmp.
@@ -289,12 +289,12 @@ module rat
 ! https://docs.oracle.com/cd/E19957-01/805-4939/6j4m0vnc2/index.html#:~:text=An%20internal%20file%20is%20a,array%20element%20is%20a%20record.
 ! https://www.scivision.dev/fortran-character-allocatable/
 
-  character(:), allocatable :: char_arrivals    
-  character(:), allocatable :: char_wavefronts   
-  character(:), allocatable :: char_raypaths  
-  character(:), allocatable :: char_frechet_hdr 
-  character(:), allocatable :: char_frechet_mat 
-  character(:), allocatable :: char_frechet_rai 
+  character(:), allocatable :: char_arrivals
+  character(:), allocatable :: char_wavefronts
+  character(:), allocatable :: char_raypaths
+  character(:), allocatable :: char_frechet_hdr
+  character(:), allocatable :: char_frechet_mat
+  character(:), allocatable :: char_frechet_rai
 
 
 contains
@@ -429,12 +429,12 @@ contains
          return
       end if
 
-      ! Initialize wavefront container if needed (for file-free API)
-      if (.not. associated(wafc%waf)) then
-         wafc%n = conf%wt%maxit
-         allocate(wafc%waf(conf%wt%maxit+1))
-         wafc%waf(:)%n_nod = 0
-      end if
+      ! Make room for maxit wavefronts (maxit may have changed since the last call)
+      call ensure_wavefront_container(wafc, conf%wt%maxit)
+
+      ! Coordinate system and earth radius as seen by the ray equations
+      coordsys = conf%velint
+      if (conf%rearth > 0.0_dbl) rearth = conf%rearth
 
       conf%sid = sid
 
@@ -475,6 +475,13 @@ contains
           case(2)
             call insert_nodes_splines(head, tail, conf)
          end select
+
+         if (conf%wt%n_nod > max_strip_nodes) then
+            call set_error(SWMP_ERROR_NUMERICAL, &
+               "Wavefront grew beyond the maximum number of nodes; reduce max_iterations or dt")
+            status = SWMP_ERROR_NUMERICAL
+            return
+         end if
 
          ! Store the current computation step
          call store_strip(head, tail, wafc, conf)
@@ -589,6 +596,19 @@ contains
 
    subroutine set_mar(mar)bind(c,name="set_mar")
       integer(kind=c_int),intent(in),value :: mar
+
+      ! arrivals are stored per receiver, resize the storage if it exists already
+      if (associated(recs%ariv)) then
+         if (size(recs%ariv,2)/=mar) then
+            call free_raypaths(recs)
+            deallocate(recs%ariv)
+            allocate(recs%ariv(recs%nn,mar))
+            recs%nar=0
+            if (associated(conf%tonar)) deallocate(conf%tonar)
+            allocate(conf%tonar(mar))
+            conf%tonar=0
+         end if
+      end if
       recs%mar=mar
    end subroutine set_mar
 
@@ -624,6 +644,12 @@ contains
       integer(kind=c_int),intent(in),value :: recmode
       conf%recmode=recmode
    end subroutine set_recmode
+
+   ! out_wafint - extract/store every n-th wavefront
+   subroutine set_wavefront_interval(n) bind(c, name="set_wavefront_interval")
+      integer(kind=c_int), intent(in), value :: n
+      conf%out_wafint = max(1, n)
+   end subroutine set_wavefront_interval
 
    subroutine set_do_rays(flag) bind(c, name="set_do_rays")
       integer(kind=c_int), intent(in), value :: flag
@@ -853,6 +879,7 @@ contains
          deallocate(recs%stat)
       end if
       if (associated(recs%ariv)) then
+         call free_raypaths(recs)
          deallocate(recs%ariv)
       end if
 
@@ -962,11 +989,10 @@ contains
 
       j=0
       do i=1,size(jac%val,1)
-         if (j+1<=size(jac%row)) then      ! evt -1
-            if (jac%row(j+1)==i) then
-               j=j+1
-            end if
-         end if
+         do while (j<jac%n1)               ! skips rows without entries
+            if (jac%row(j+1)>i) exit
+            j=j+1
+         end do
          jrow(i)=j
          jcol(i)=jac%col(i)
          jval(i)=jac%val(i)
@@ -1200,6 +1226,113 @@ contains
 
    !---------------------------------------------------------------------------!
 
+   subroutine walk_wavefronts(n_segments, n_points, iterations, npts, positions)
+      ! Visit the stored wavefronts segment by segment. Every out_wafint-th
+      ! wavefront is visited, starting with iteration out_wafint. A wavefront is
+      ! split where neighbouring nodes are not connected; a wavefront that is
+      ! connected all the way round is returned as one closed segment.
+      !
+      ! Counts the segments and points, and fills the optional arrays if given.
+      integer, intent(out) :: n_segments, n_points
+      integer(c_int), intent(out), optional :: iterations(:), npts(:)
+      real(c_float), intent(out), optional :: positions(:,:)
+      integer :: i, k, m, n, row, start, len
+      integer, allocatable :: order(:)
+      logical, allocatable :: linked(:)
+
+      n_segments = 0
+      n_points = 0
+      if (.not. associated(wafc%waf)) return
+
+      do i = conf%out_wafint, min(conf%wt%maxit, wafc%n), conf%out_wafint
+         n = wafc%waf(i)%n_nod
+         if (n < 2) cycle
+
+         ! storage rows in strip order, and whether each one connects to the next
+         allocate(order(n), linked(n))
+         k = wafc%waf(i)%headpid
+         do m = 1, n
+            call locate_in_list_index(wafc%waf(i)%index, k, row)
+            order(m) = wafc%waf(i)%index%ind(row, 2)
+            linked(m) = wafc%waf(i)%con(order(m), 2) == 1
+            k = wafc%waf(i)%neig(order(m), 2)
+         end do
+         linked(n) = linked(n) .and. wafc%waf(i)%con(order(1), 1) == 1
+
+         ! begin behind a gap so that no segment is cut at the head of the strip
+         start = 1
+         do m = 1, n
+            if (.not. linked(m)) then
+               start = mod(m, n) + 1
+               exit
+            end if
+         end do
+
+         len = 0
+         do m = 0, n-1
+            row = mod(start-1+m, n) + 1
+            len = len + 1
+            if (.not. linked(row)) then
+               call add_segment(m-len+1, len)
+               len = 0
+            end if
+         end do
+         if (len > 0) call add_segment(0, n+1)   ! no gap at all: closed
+
+         deallocate(order, linked)
+      end do
+
+   contains
+
+      subroutine add_segment(first, length)
+         integer, intent(in) :: first, length
+         integer :: l
+         if (length < 2) return
+         n_segments = n_segments + 1
+         if (present(npts)) then
+            iterations(n_segments) = i
+            npts(n_segments) = length
+            do l = 1, length
+               positions(n_points+l, 1:2) = real( &
+                  wafc%waf(i)%pos(order(mod(start-1+first+l-1, n)+1), 1:2), kind=c_float)
+            end do
+         end if
+         n_points = n_points + length
+      end subroutine add_segment
+
+   end subroutine walk_wavefronts
+
+   function get_wavefront_count_in_memory(n_segments, total_points) &
+      result(status) bind(c, name="get_wavefront_count_in_memory")
+      ! Count wavefront segments and their points for the last source
+      integer(c_int), intent(out) :: n_segments, total_points
+      integer(c_int) :: status
+
+      call walk_wavefronts(n_segments, total_points)
+      status = SWMP_SUCCESS
+   end function get_wavefront_count_in_memory
+
+   function get_wavefronts_from_memory(iterations, npts, positions, n_segments, total_points) &
+      result(status) bind(c, name="get_wavefronts_from_memory")
+      ! Extract wavefront segments. The travel time is (iteration-1)*dt.
+      integer(c_int), intent(in), value :: n_segments, total_points
+      integer(c_int), intent(out) :: iterations(n_segments), npts(n_segments)
+      real(c_float), intent(out) :: positions(total_points, 2)
+      integer(c_int) :: status
+      integer :: ns, np
+
+      call walk_wavefronts(ns, np)
+      if (ns /= n_segments .or. np /= total_points) then
+         call set_error(SWMP_ERROR_INVALID_PARAM, "Wavefront array sizes do not match")
+         status = SWMP_ERROR_INVALID_PARAM
+         return
+      end if
+      call walk_wavefronts(ns, np, iterations, npts, positions)
+      status = SWMP_SUCCESS
+   end function get_wavefronts_from_memory
+
+   !---------------------------------------------------------------------------!
+
    ! Filepath getters
    subroutine get_arrival_prediction_filepath(fn_ptr,fn_ptr_length)bind(c,name="get_arrival_prediction_filepath")
       type(c_ptr), value::  fn_ptr
@@ -1227,10 +1360,3 @@ contains
 
 
 end module rat
-
-
-
-
-
-
-

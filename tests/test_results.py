@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+
 from pyswmp import WaveFrontTrackerResult
 
 
@@ -26,7 +27,7 @@ class TestWaveFrontTrackerResult:
             arrival_numbers=np.array([1, 1, 1]),
             travel_times=np.array([10.5, 15.2, 12.3]),
             azimuths=np.array([45.0, 90.0, 135.0]),
-            spreading_factors=np.array([1.0, 1.5, 1.2])
+            spreading_factors=np.array([1.0, 1.5, 1.2]),
         )
 
         assert len(result.source_ids) == 3
@@ -42,7 +43,7 @@ class TestWaveFrontTrackerResult:
             arrival_numbers=np.array([1, 1]),
             travel_times=np.array([10.5, 15.2]),
             azimuths=np.array([45.0, 90.0]),
-            spreading_factors=np.array([1.0, 1.5])
+            spreading_factors=np.array([1.0, 1.5]),
         )
 
         result2 = WaveFrontTrackerResult(
@@ -51,7 +52,7 @@ class TestWaveFrontTrackerResult:
             arrival_numbers=np.array([1]),
             travel_times=np.array([12.3]),
             azimuths=np.array([135.0]),
-            spreading_factors=np.array([1.2])
+            spreading_factors=np.array([1.2]),
         )
 
         combined = result1 + result2
@@ -73,7 +74,7 @@ class TestWaveFrontTrackerResult:
             travel_times=np.array([10.5]),
             azimuths=np.array([45.0]),
             spreading_factors=np.array([1.0]),
-            raypaths=[raypath1]
+            raypaths=[raypath1],
         )
 
         result2 = WaveFrontTrackerResult(
@@ -83,7 +84,7 @@ class TestWaveFrontTrackerResult:
             travel_times=np.array([12.3]),
             azimuths=np.array([135.0]),
             spreading_factors=np.array([1.2]),
-            raypaths=[raypath2]
+            raypaths=[raypath2],
         )
 
         combined = result1 + result2
@@ -102,24 +103,23 @@ class TestWaveFrontTrackerResult:
             arrival_numbers=np.array([1, 1, 1]),
             travel_times=np.array([10.5, 15.2, 12.3]),
             azimuths=np.array([45.0, 90.0, 135.0]),
-            spreading_factors=np.array([1.0, 1.5, 1.2])
+            spreading_factors=np.array([1.0, 1.5, 1.2]),
         )
 
         df = result.to_dataframe()
 
         assert len(df) == 3
-        assert 'source_id' in df.columns
-        assert 'receiver_id' in df.columns
-        assert 'travel_time' in df.columns
-        assert df['travel_time'].iloc[0] == 10.5
+        assert list(df.columns) == ["source", "receiver", "arrival", "time", "azimuth", "spreading"]
+        assert df["time"].iloc[0] == 10.5
 
     def test_to_dataframe_without_pandas(self):
         """Test that to_dataframe raises ImportError without pandas."""
         # Save pandas import and temporarily remove it
         import sys
-        pandas_module = sys.modules.get('pandas')
+
+        pandas_module = sys.modules.get("pandas")
         if pandas_module:
-            sys.modules['pandas'] = None
+            sys.modules["pandas"] = None
 
         try:
             result = WaveFrontTrackerResult(
@@ -128,7 +128,7 @@ class TestWaveFrontTrackerResult:
                 arrival_numbers=np.array([1]),
                 travel_times=np.array([10.5]),
                 azimuths=np.array([45.0]),
-                spreading_factors=np.array([1.0])
+                spreading_factors=np.array([1.0]),
             )
 
             with pytest.raises(ImportError):
@@ -136,7 +136,7 @@ class TestWaveFrontTrackerResult:
         finally:
             # Restore pandas
             if pandas_module:
-                sys.modules['pandas'] = pandas_module
+                sys.modules["pandas"] = pandas_module
 
     def test_repr(self):
         """Test string representation."""
@@ -146,7 +146,7 @@ class TestWaveFrontTrackerResult:
             arrival_numbers=np.array([1, 1, 1]),
             travel_times=np.array([10.5, 15.2, 12.3]),
             azimuths=np.array([45.0, 90.0, 135.0]),
-            spreading_factors=np.array([1.0, 1.5, 1.2])
+            spreading_factors=np.array([1.0, 1.5, 1.2]),
         )
 
         repr_str = repr(result)

@@ -71,6 +71,7 @@ docs/_build/
 
 # Rendered example notebooks
 docs/examples/
+__marimo__/
 
 # PyBuilder
 .pybuilder/

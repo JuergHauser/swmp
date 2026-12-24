@@ -200,14 +200,14 @@ module my_types
      character(len=strlen)      :: ofn_sumfile
      type(wavefront_tracker_configuration) :: wt
      real(kind=dbl):: xmin,xmax,ymin,ymax
-     integer :: out_wafint
+     integer :: out_wafint=100
      integer :: do_rays
      integer :: out_rays
      integer :: do_frechet
      integer,pointer    :: tonar(:)=>null()
-     integer :: velint
+     integer :: velint=2
      integer :: sid
-          real(kind=dbl):: rearth
+          real(kind=dbl):: rearth=6371.0_dbl
 
 integer :: recmode
      integer :: enable_file_output  ! 0=no disk writes, 1=write files (for backward compat)
@@ -242,7 +242,7 @@ type rabgv_conf
      real(kind=dbl):: bgv
 real(kind=dbl):: mnr
  character(len=strlen):: ofn_mod
- 
+
 end type rabgv_conf
 
   type sia_conf
@@ -321,7 +321,7 @@ end type vn2vj_conf
   !****************************************************************************!
 
   type raypath
-     integer :: n
+     integer :: n=0
      real(kind=dbl),pointer :: pos(:,:)=>null()
   end type raypath
 
@@ -349,8 +349,8 @@ end type vn2vj_conf
      integer                :: nn                     ! number of receviers
      integer                :: mar                    !  maximum number of arrivals
      integer,pointer        :: nar(:)=>null()         ! number of arrivals
-     type(arrival),pointer	:: ariv(:,:)
-integer,pointer :: stat(:)
+     type(arrival),pointer	:: ariv(:,:)=>null()
+     integer,pointer        :: stat(:)=>null()
   end type receivers
 
   type receiver_mode
@@ -371,8 +371,8 @@ integer,pointer :: stat(:)
   end type wavefront
 
   type wavefront_container
-     type(wavefront),pointer ::waf(:)
-     integer :: n
+     type(wavefront),pointer ::waf(:)=>null()
+     integer :: n=0
   end type wavefront_container
 
 
@@ -651,6 +651,9 @@ module my_constants
   use my_types
   implicit none
   real(kind=dbl) :: rearth=6371.0_dbl
+  integer :: coordsys=2                                  ! (1) Cartesian (2) spherical
+  real(kind=dbl),parameter :: polar_cap_lat=89.0_dbl     ! nodes poleward of this are removed
+  integer,parameter :: max_strip_nodes=50000             ! guard against runaway node insertion
   real(kind=dbl),parameter :: radian=180.0_dbl/3.14159265358979323846264338327950288419716939937
   real(kind=dbl),parameter :: pi=3.14159265358979323846264338327950288419716939937
   real(kind=dbl),parameter :: euler =2.71828182845904523536028747135266249775724709369

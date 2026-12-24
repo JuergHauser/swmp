@@ -7,6 +7,10 @@ on:
     branches: [ main, develop ]
   workflow_dispatch:
 
+concurrency:  # a new push replaces the run of the previous one
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: Test on ${{ matrix.os }} with Python ${{ matrix.python-version }}
@@ -14,8 +18,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-        python-version: ['3.9', '3.10', '3.11', '3.12']
+        os: [ubuntu-latest]
+        python-version: ['3.11', '3.12', '3.13', '3.14', '3.15']
+        include:  # macOS runners are scarce, test the oldest and newest version
+          - os: macos-latest
+            python-version: '3.11'
+          - os: macos-latest
+            python-version: '3.15'
 
     steps:
     - name: Checkout code
@@ -37,11 +46,6 @@ jobs:
       run: |
         brew install gcc
 
-    - name: Install CMake
-      uses: jwlawson/actions-setup-cmake@v1
-      with:
-        cmake-version: '3.15.x'
-
     - name: Upgrade pip and install build tools
       run: |
         python -m pip install --upgrade pip
@@ -59,7 +63,7 @@ jobs:
         pytest --cov=pyswmp --cov-report=xml --cov-report=term-missing -v
 
     - name: Upload coverage to Codecov
-      if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.11'
+      if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.14'
       uses: codecov/codecov-action@v3
       with:
         file: ./coverage.xml
@@ -69,8 +73,10 @@ jobs:
 
     - name: Run example scripts
       run: |
-        python examples/basic_usage.py || echo "Basic usage example failed (expected if test data missing)"
-        python examples/file_free_example.py || echo "File-free example failed (expected if test data missing)"
+        pip install marimo
+        for example in examples/0*.py; do
+          MPLBACKEND=Agg python "$example"
+        done
 
   build:
     name: Build distribution
@@ -82,7 +88,7 @@ jobs:
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
-        python-version: '3.11'
+        python-version: '3.14'
 
     - name: Install Fortran compiler
       run: |
@@ -107,7 +113,7 @@ jobs:
       run: twine check dist/*
 
     - name: Upload artifacts
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
         name: distributions
         path: dist/

@@ -7,6 +7,7 @@ app = marimo.App()
 @app.cell
 def _():
     import marimo as mo
+
     return (mo,)
 
 
@@ -33,9 +34,11 @@ def _(mo):
 
 @app.cell
 def _():
-    import numpy as np
     import matplotlib.pyplot as plt
+    import numpy as np
+
     import pyswmp
+
     return np, plt, pyswmp
 
 
@@ -56,19 +59,32 @@ def _(mo):
 @app.cell
 def _(pyswmp):
     model = pyswmp.create_constant_velocity_model(
-        nx=100, ny=80,
-        x0=110.0, y0=-45.0,
-        dx=0.5, dy=0.5,
+        nx=100,
+        ny=80,
+        x0=110.0,
+        y0=-45.0,
+        dx=0.5,
+        dy=0.5,
         velocity=3.5,
     )
 
     # Large slow anomaly — strong enough to tripliccate the wavefront
     model = pyswmp.add_gaussian_anomaly(
-        model, cx=130.0, cy=-30.0, sigma_x=5.0, sigma_y=5.0, amplitude=-1.5,
+        model,
+        cx=130.0,
+        cy=-30.0,
+        sigma_x=5.0,
+        sigma_y=5.0,
+        amplitude=-1.5,
     )
     # Second slow anomaly in the south-east
     model = pyswmp.add_gaussian_anomaly(
-        model, cx=140.0, cy=-38.0, sigma_x=4.0, sigma_y=3.0, amplitude=-1.0,
+        model,
+        cx=140.0,
+        cy=-38.0,
+        sigma_x=4.0,
+        sigma_y=3.0,
+        amplitude=-1.0,
     )
 
     print(model)
@@ -98,9 +114,7 @@ def _(np, pyswmp):
 
     # Grid of receivers across Australia
     _xx, _yy = np.meshgrid(np.linspace(115, 155, 20), np.linspace(-40, -15, 15))
-    receivers = pyswmp.Receivers(
-        positions=np.column_stack([_xx.ravel(), _yy.ravel()])
-    )
+    receivers = pyswmp.Receivers(positions=np.column_stack([_xx.ravel(), _yy.ravel()]))
     print(receivers)
     return receivers, sources
 
@@ -177,19 +191,33 @@ def _(np, plt, result):
     _fig, (_ax1, _ax2) = plt.subplots(1, 2, figsize=(13, 5))
 
     # Arrival count histogram
-    _ax1.hist(_counts, bins=range(1, _counts.max() + 2), align="left",
-              color="steelblue", edgecolor="black", alpha=0.7)
-    _ax1.set(xlabel="Number of arrivals", ylabel="Number of receivers",
-             title="Arrivals per receiver")
+    _ax1.hist(
+        _counts,
+        bins=range(1, _counts.max() + 2),
+        align="left",
+        color="steelblue",
+        edgecolor="black",
+        alpha=0.7,
+    )
+    _ax1.set(
+        xlabel="Number of arrivals", ylabel="Number of receivers", title="Arrivals per receiver"
+    )
     _ax1.grid(True, alpha=0.3, axis="y")
-    _ax1.annotate(f"{_multi}/{len(_unique_recs)} receivers\nwith multipathing",
-                  xy=(0.95, 0.95), xycoords="axes fraction", ha="right", va="top",
-                  fontsize=11, bbox=dict(boxstyle="round", fc="lightyellow", alpha=0.8))
+    _ax1.annotate(
+        f"{_multi}/{len(_unique_recs)} receivers\nwith multipathing",
+        xy=(0.95, 0.95),
+        xycoords="axes fraction",
+        ha="right",
+        va="top",
+        fontsize=11,
+        bbox={"boxstyle": "round", "fc": "lightyellow", "alpha": 0.8},
+    )
 
     # Travel time histogram (all arrivals)
     _ax2.hist(result.travel_times, bins=30, color="coral", edgecolor="black", alpha=0.7)
-    _ax2.set(xlabel="Travel time (s)", ylabel="Count",
-             title="Travel time distribution (all arrivals)")
+    _ax2.set(
+        xlabel="Travel time (s)", ylabel="Count", title="Travel time distribution (all arrivals)"
+    )
     _ax2.grid(True, alpha=0.3, axis="y")
 
     plt.tight_layout()
