@@ -138,6 +138,7 @@ notebooks, with pre-rendered versions in [examples/rendered/](examples/rendered/
 
 - `01_quickstart.py` - Model setup, forward modelling and plotting
 - `02_wavefront_folding.py` - How a slow anomaly folds a wavefront
+- `03_reading_arrivals.py` - Travel time, direction and strength of each arrival
 - `04_australia.py` - Multiple arrivals in a velocity model of Australia
 - `05_accuracy.py` - Accuracy against great circle paths
 - `06_sensitivity_kernels.py` - Frechet derivatives
