@@ -1,9 +1,23 @@
 {
   "version": "1",
   "metadata": {
-    "marimo_version": "0.19.7"
+    "marimo_version": "0.26.1",
+    "script_metadata_hash": null
   },
   "cells": [
+    {
+      "id": "Hbol",
+      "code_hash": "1d0db38904205bec4d6f6f6a1f6cec3e",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
     {
       "id": "MJUe",
       "code_hash": "4c60a39ac314c68db22c25b5a7d495a7",
@@ -12,6 +26,19 @@
           "type": "data",
           "data": {
             "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h1 id=\"parallel-execution\">Parallel Execution</h1>\n<span class=\"paragraph\">When tracing rays from multiple sources, each source can be processed\nindependently. pyswmp supports parallel execution via a user-provided\n<code>concurrent.futures</code> pool.</span>\n<span class=\"paragraph\"><strong>Why processes, not threads?</strong> The Fortran core uses <strong>module-level state</strong>\n(velocity model, receivers, wavefronts, etc.). Each worker must load its own\nindependent <code>libswmp</code> instance, so <code>ProcessPoolExecutor</code> is required \u2014\n<code>ThreadPoolExecutor</code> would share state and produce incorrect results.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "vblA",
+      "code_hash": "76cfe6844163e8dcca4a2e3594a28aed",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
           }
         }
       ],
@@ -31,6 +58,26 @@
       "console": []
     },
     {
+      "id": "lEQa",
+      "code_hash": "ba897581ffc5545a0b25538b4c49d93c",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": [
+        {
+          "type": "stream",
+          "name": "stdout",
+          "text": "Sources:   8\nReceivers: 180\n",
+          "mimetype": "text/plain"
+        }
+      ]
+    },
+    {
       "id": "PKri",
       "code_hash": "377d5dbc643a63bdbd9485bb08b8d19e",
       "outputs": [
@@ -42,6 +89,26 @@
         }
       ],
       "console": []
+    },
+    {
+      "id": "Xref",
+      "code_hash": "2ed5e1a6f17997121b028acbcd4632e4",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": [
+        {
+          "type": "stream",
+          "name": "stdout",
+          "text": " source           1\n wavefront tracking...\n arrival information extraction...\n source           2\n wavefront tracking...\n arrival information extraction...\n source           3\n wavefront tracking...\n arrival information extraction...\n source           4\n wavefront tracking...\n arrival information extraction...\n source           5\n wavefront tracking...\n arrival information extraction...\n source           6\n wavefront tracking...\n arrival information extraction...\n source           7\n wavefront tracking...\n arrival information extraction...\n source           8\n wavefront tracking...\n arrival information extraction...\nSequential: 1440 arrivals in 10.368s\n",
+          "mimetype": "text/plain"
+        }
+      ]
     },
     {
       "id": "SFPL",
@@ -57,6 +124,26 @@
       "console": []
     },
     {
+      "id": "BYtC",
+      "code_hash": "5d9dfe2b2475caa7f6bd7b390153645e",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": [
+        {
+          "type": "stream",
+          "name": "stdout",
+          "text": " source           1\n wavefront tracking...\n source           4\n wavefront tracking...\n source           3\n wavefront tracking...\n source           2\n wavefront tracking...\n arrival information extraction...\n arrival information extraction...\n arrival information extraction...\n arrival information extraction...\n source           5\n wavefront tracking...\n arrival information extraction...\n source           6\n wavefront tracking...\n arrival information extraction...\n source           7\n wavefront tracking...\n arrival information extraction...\n source           8\n wavefront tracking...\n arrival information extraction...\nParallel (4 workers): 1440 arrivals in 3.659s\n",
+          "mimetype": "text/plain"
+        }
+      ]
+    },
+    {
       "id": "RGSE",
       "code_hash": "e938545efd4b0b42d89b1551735197f2",
       "outputs": [
@@ -70,6 +157,26 @@
       "console": []
     },
     {
+      "id": "Kclp",
+      "code_hash": "ab9af21ee6e42657480787f6c71dd89f",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": [
+        {
+          "type": "stream",
+          "name": "stdout",
+          "text": "==================================================\nComparison\n==================================================\nSequential:    10.368s  (1440 arrivals)\nParallel (4):  3.659s  (1440 arrivals)\nSpeedup:       2.83x\nResults match: True\n==================================================\n",
+          "mimetype": "text/plain"
+        }
+      ]
+    },
+    {
       "id": "emfo",
       "code_hash": "d54b1d4bd377b0c2023b0f40b941713a",
       "outputs": [
@@ -80,49 +187,6 @@
           }
         }
       ],
-      "console": []
-    },
-    {
-      "id": "Hbol",
-      "code_hash": "1d0db38904205bec4d6f6f6a1f6cec3e",
-      "outputs": [
-        {
-          "type": "data",
-          "data": {
-            "text/plain": ""
-          }
-        }
-      ],
-      "console": []
-    },
-    {
-      "id": "vblA",
-      "code_hash": "a648805482d18948a08d76b6fcc67835",
-      "outputs": [],
-      "console": []
-    },
-    {
-      "id": "lEQa",
-      "code_hash": "1bb53740d8764429509694e8966d534d",
-      "outputs": [],
-      "console": []
-    },
-    {
-      "id": "Xref",
-      "code_hash": "2ed5e1a6f17997121b028acbcd4632e4",
-      "outputs": [],
-      "console": []
-    },
-    {
-      "id": "BYtC",
-      "code_hash": "5d9dfe2b2475caa7f6bd7b390153645e",
-      "outputs": [],
-      "console": []
-    },
-    {
-      "id": "Kclp",
-      "code_hash": "0573e22d18ea8449f5573ba9b65bfd53",
-      "outputs": [],
       "console": []
     }
   ]
